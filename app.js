@@ -22,6 +22,8 @@
   /* ---------- 状態 ---------- */
   const game = { hp: [MAX_HP, MAX_HP], last: [null, null], turn: 0, turns: 0, busy: false, over: false };
   let stable = null;          // 多数決で確定した読み取り
+  let confirmed = null;       // 確認中の読み取り（2個とも緑で確定した瞬間に固定。「合ってますか？」の対象）
+  let rereads = 0;            // このターンで「読み取り直す」を押した回数
   let latest = null;          // 最新1回の読み取り
   let showDebug = true;
   let lockUntil = 0;          // 交代直後の誤タップ防止
@@ -44,7 +46,7 @@
   }
 
   function beginTurn() {
-    vote.reset(); stable = null; latest = null;
+    vote.reset(); stable = null; latest = null; confirmed = null; rereads = 0;
     lockUntil = performance.now() + 1200;
     const t = game.turn, prev = game.last[1 - t];
     const el = $('turn');
@@ -80,32 +82,46 @@
 
   function renderRead() {
     const box = $('read'), main = $('read-main'), calc = $('read-calc'), hints = $('read-hints');
+    box.classList.remove('confirm');
     if (!camera.on) {
       box.classList.add('bad');
       main.textContent = camera.error ? 'カメラが使えません' : 'カメラを準備中…';
       calc.textContent = camera.error ? '「✏️ 目を入力」で手で入力して遊べます' : '';
       hints.hidden = true;
       $('btn-ok').disabled = true;
+      $('btn-reread').disabled = true;
       $('btn-fix').textContent = camera.error ? '✏️ 目を入力' : '✏️ 目を直す';
       return;
     }
     $('btn-fix').textContent = '✏️ 目を直す';
+    $('btn-reread').disabled = game.busy || game.over;
+    if (confirmed) {
+      // 確認状態：読み取った目を大きく出して「合ってますか？」
+      const read = confirmed.dice.map(d => d.value), res = calcDamage(read, game.last[1 - game.turn]);
+      box.classList.remove('bad'); box.classList.add('confirm');
+      main.innerHTML = `<span class="ask-dice">${read.map(v => FACE[v] + v).join(' と ')}</span><span class="ask">合ってますか？</span>`;
+      calc.textContent = formula(res) + (res.same ? '　揃い目！' : '') + (res.linked ? '　リンク！' : '');
+      hints.hidden = true;
+      $('btn-ok').disabled = game.busy || game.over;
+      return;
+    }
+    // 読み取り中：2個とも緑で確定するまで攻撃できない（「？」や個数違いは理由とヒントを表示）
     const j = judge(stable);
     const read = stable ? stable.dice.map(d => d.value) : [];
     const shown = read.map(v => FACE[v] + v).join('　') + (stable && stable.unknown.length ? '　？' : '');
-    if (j.ok) {
-      const res = calcDamage(read, game.last[1 - game.turn]);
-      box.classList.remove('bad');
-      main.innerHTML = `読み取り：<span class="dice">${shown}</span>`;
-      calc.textContent = formula(res) + (res.same ? '　揃い目！' : '') + (res.linked ? '　リンク！' : '');
-      hints.hidden = true;
-    } else {
-      box.classList.add('bad');
-      main.innerHTML = j.reason + (shown ? `　<span class="dice">${shown}</span>` : '');
-      calc.textContent = '';
-      hints.hidden = !!j.wait;
-    }
-    $('btn-ok').disabled = !j.ok || game.busy || game.over;
+    box.classList.add('bad');
+    main.innerHTML = (j.wait && rereads ? '読み取り直し中…' : j.reason) + (shown ? `　<span class="dice">${shown}</span>` : '');
+    calc.textContent = j.wait && rereads ? 'カメラの角度や距離を少し変えると、読み直しやすくなります' : '';
+    hints.hidden = !!j.wait;
+    $('btn-ok').disabled = true;
+  }
+
+  function reread() { // その場でカメラ読み取りに戻る（候補と多数決をリセット）
+    if (game.busy || game.over || !camera.on) return;
+    confirmed = null; stable = null; latest = null;
+    vote.reset();
+    rereads++;
+    renderRead();
   }
 
   /* ---------- 攻撃 ---------- */
@@ -116,7 +132,7 @@
     game.turns++;
     track('dice_read', {
       player: t === 0 ? 'you' : 'enemy', method, turn: game.turns, dice: dice.join(','),
-      die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage
+      die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage, rereads
     });
     game.hp[foe] -= res.damage;
     game.last[t] = dice.slice();
@@ -156,7 +172,7 @@
   const fix = [null, null];
   function openFix() {
     if (game.busy || game.over) return;
-    const read = stable ? stable.dice.map(d => d.value) : latest ? latest.dice.map(d => d.value) : [];
+    const src = confirmed || stable || latest, read = src ? src.dice.map(d => d.value) : [];
     fix[0] = read[0] || null; fix[1] = read[1] || null;    // 読めた分は入れておく
     $('fix-title').textContent = camera.on ? '目を直す' : '目を入力';
     renderFix();
@@ -253,8 +269,11 @@
     const r = analyze(pctx.getImageData(0, 0, pw, ph));
     r.ms = performance.now() - t0;
     latest = r;
-    const v = vote.push(r);
-    stable = v ? v.reading : null;
+    if (!confirmed) { // 確認中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
+      const v = vote.push(r);
+      stable = v ? v.reading : null;
+      if (stable && judge(stable).ok && !game.busy && !game.over) confirmed = stable; // 2個とも緑で確定した瞬間に確認状態へ
+    }
     draw(r, bw, bh);
     if (!game.busy && !game.over) renderRead();
   }
@@ -302,13 +321,14 @@
   $('howto-close').onclick = () => closeModal('dlg-howto');
   $('btn-ok').onclick = () => {
     if (performance.now() < lockUntil) return;
-    if (stable && judge(stable).ok) attack(stable.dice.map(d => d.value), 'camera');
+    if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera');
   };
+  $('btn-reread').onclick = reread;
   $('btn-fix').onclick = openFix;
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
   $('fix-ok').onclick = () => {
     if (!fix[0] || !fix[1]) return;
-    const read = stable && judge(stable).ok ? stable.dice.map(d => d.value).sort().join() : null;
+    const read = confirmed ? confirmed.dice.map(d => d.value).sort().join() : null;
     closeModal('dlg-fix');
     attack(fix.slice(), !camera.on ? 'manual' : read === fix.slice().sort().join() ? 'camera' : 'edited');
   };

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>サイコロバトル v2</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=5">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -76,7 +76,10 @@
       </ul>
     </div>
     <div class="buttons">
-      <button id="btn-ok" class="btn primary big" disabled>✅ 認識OK（攻撃）</button>
+      <button id="btn-ok" class="btn primary big" disabled>✅ 合ってる（攻撃）</button>
+      <button id="btn-reread" class="btn big">🔄 読み取り直す</button>
+    </div>
+    <div class="buttons sub">
       <button id="btn-fix" class="btn">✏️ 目を直す</button>
       <button id="btn-menu" class="btn icon" title="メニュー">☰</button>
     </div>
@@ -127,8 +130,8 @@
     <ol>
       <li>自分のターンになったら、実物のサイコロを <b>2個</b> 振る</li>
       <li>スマホ／タブレットを手に持って、サイコロを映す</li>
-      <li>画面の下に読み取った目とダメージが出る。合っていたら <b>「✅ 認識OK（攻撃）」</b></li>
-      <li>違っていたら <b>「✏️ 目を直す」</b> で直してから攻撃</li>
+      <li>2個とも読めると「⚄5 と ⚂3　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
+      <li>違っていたら <b>「🔄 読み取り直す」</b>（カメラの角度や距離を少し変えて読み直し）。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
       <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
     <h3>ダメージの計算</h3>
@@ -156,8 +159,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=3"></script>
-<script src="vision.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="rules.js?v=5"></script>
+<script src="vision.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
