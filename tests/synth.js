@@ -35,7 +35,9 @@
     const dice = o.dice.map(d => {
       const h = d.half || 1, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0), t = d.top, side = [1, 2, 3, 4, 5, 6].filter(v => v !== t && v !== 7 - t);
       const sx = side[(d.flip || 0) % 4], sy = side.find(v => v !== sx && v !== 7 - sx);
-      return { x: d.x, y: d.y, h, c, s, rr: 0.16 * h, faces: { zp: t, zm: 7 - t, xp: sx, xm: 7 - sx, yp: sy, ym: 7 - sy } };
+      // pipJitter: 目の位置の不ぞろい（実物の彫りのずれ・レンズのゆがみの代わり）。面の半分=1 に対する最大ずれ
+      const jit = o.pipJitter ? Array.from({ length: 64 }, () => (R() * 2 - 1) * o.pipJitter) : null;
+      return { x: d.x, y: d.y, h, c, s, rr: 0.16 * h, jit, faces: { zp: t, zm: 7 - t, xp: sx, xm: 7 - sx, yp: sy, ym: 7 - sy } };
     });
     const sdf = (d, p) => {
       const X = p[0] - d.x, Y = p[1] - d.y, lx = d.c * X + d.s * Y, ly = -d.s * X + d.c * Y, lz = p[2] - d.h, k = d.h - d.rr;
@@ -63,7 +65,8 @@
       else { face = ly > 0 ? d.faces.yp : d.faces.ym; u = lx; v = lz; }
       let col = body;
       const isOne = face === 1, rad = isOne ? oneR : pr;
-      for (const g of GRID[face]) if (Math.hypot(u - g[0] * spacing, v - g[1] * spacing) < rad) col = isOne && oneRed ? [196, 30, 42] : (o.redFour && face === 4 ? [196, 30, 42] : [26, 26, 30]);
+      for (let gi = 0; gi < GRID[face].length; gi++) { const g = GRID[face][gi], jx = d.jit ? d.jit[face * 8 + gi * 2] : 0, jy = d.jit ? d.jit[face * 8 + gi * 2 + 1] : 0;
+        if (Math.hypot(u - g[0] * spacing - jx, v - g[1] * spacing - jy) < rad) col = isOne && oneRed ? [196, 30, 42] : (o.redFour && face === 4 ? [196, 30, 42] : [26, 26, 30]); }
       const e = 0.002, n = norm([0, 1, 2].map(k => { const q1 = p.slice(), q2 = p.slice(); q1[k] += e; q2[k] -= e; return sdf(d, q1) - sdf(d, q2); }));
       return { col, n };
     }
@@ -99,7 +102,12 @@
       for (let c = 0; c < 3; c++) data[i * 4 + c] = acc[i * 3 + c] + (R() + R() + R() - 1.5) * 1.6 * noise;
       data[i * 4 + 3] = 255;
     }
-    return { data, width: W, height: H };
+    // 世界座標 → 画像座標（テストでタップ位置を作るため）
+    const project = (x, y, z) => {
+      const d = [x - eye[0], y - eye[1], z - eye[2]], k = f / (d[0] * fw[0] + d[1] * fw[1] + d[2] * fw[2]);
+      return { x: (d[0] * right[0] + d[1] * right[1] + d[2] * right[2]) * k + W / 2 - 0.5, y: -(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) * k + H / 2 - 0.5 };
+    };
+    return { data, width: W, height: H, project };
   }
   function boxBlur(a, W, H, passes) {
     for (let k = 0; k < passes; k++) {

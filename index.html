@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>サイコロバトル v2</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -61,7 +61,10 @@
 
   <div id="stage" class="stage">
     <video id="video" playsinline muted autoplay></video>
+    <canvas id="still" hidden></canvas>
     <canvas id="overlay"></canvas>
+    <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（2個まで）</div>
+    <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
     <button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button>
   </div>
@@ -73,6 +76,7 @@
       <ul id="read-hints" class="hints" hidden>
         <li>読めないときは、サイコロ同士を少し放してみて</li>
         <li>サイコロに影が落ちていないか確認して</li>
+        <li id="hint-tap" hidden><b>サイコロの真ん中あたりをタップしてみて</b>（2個とも）</li>
       </ul>
     </div>
     <div class="buttons">
@@ -80,6 +84,7 @@
       <button id="btn-reread" class="btn big">🔄 読み取り直す</button>
     </div>
     <div class="buttons sub">
+      <button id="btn-shot" class="btn">📸 読み取る</button>
       <button id="btn-fix" class="btn">✏️ 目を直す</button>
       <button id="btn-menu" class="btn icon" title="メニュー">☰</button>
     </div>
@@ -130,6 +135,7 @@
     <ol>
       <li>自分のターンになったら、実物のサイコロを <b>2個</b> 振る</li>
       <li>スマホ／タブレットを手に持って、サイコロを映す</li>
+      <li>うまく読めないときは、映像を<b>タップ</b>（または「📸 読み取る」）すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついた2個を見分けやすくなる（2個まで。「📍 タップを消す」でやり直し）</li>
       <li>2個とも読めると「⚄5 と ⚂3　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
       <li>違っていたら <b>「🔄 読み取り直す」</b>（カメラの角度や距離を少し変えて読み直し）。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
       <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
@@ -159,8 +165,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=5"></script>
-<script src="vision.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="rules.js?v=8"></script>
+<script src="vision.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

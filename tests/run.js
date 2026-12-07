@@ -2,25 +2,45 @@
 if (typeof arguments !== 'undefined' && arguments[1]) globalThis.SEED_OFFSET = Number(arguments[1]); // 2番目の引数：乱数の種を変える
 load('vision.js'); load('tests/synth.js'); load('tests/cases.js');
 const only = (typeof arguments !== 'undefined' && arguments[0]) ? arguments[0].split(',').map(Number) : null; // 例: -- 0,3 で番号指定（詳細も出る）
+function judge(r, expect) {
+  const vals = r.dice.map(d => d.value).sort(), can = vals.length === 2 && !r.unknown.length;
+  if (!expect) return can ? 'wrong' : 'ok';
+  return !can ? 'safe' : vals.join() === expect.slice().sort().join() ? 'ok' : 'wrong';
+}
+// タップ位置：サイコロの上面の中心に、人の指のずれ（1辺の±30%ほど）を足して画像座標へ
+function taps(opt, img, mode, i) {
+  const R = Synth.rng(777 + i * 31), pt = (d, dx, dy) => img.project(d.x + dx, d.y + dy, 2 * d.half);
+  const jitter = d => { const a = R() * 6.283, m = R() * 0.6 * d.half; return [Math.cos(a) * m, Math.sin(a) * m]; };
+  const [A, B] = opt.dice;
+  if (mode === 'first') return [pt(A, ...jitter(A))];
+  if (mode === 'same') return [pt(A, ...jitter(A)), pt(A, ...jitter(A))];
+  if (mode === 'off') { // サイコロから2個ぶん以上離れた机の上
+    const cx = (A.x + B.x) / 2, cy = (A.y + B.y) / 2, a = R() * 6.283;
+    return [img.project(cx + Math.cos(a) * 5, cy + Math.sin(a) * 5, 0), img.project(cx - Math.cos(a) * 5, cy - Math.sin(a) * 5, 0)];
+  }
+  return [pt(A, ...jitter(A)), pt(B, ...jitter(B))];
+}
 let T = { ok: 0, safe: 0, wrong: 0, n: 0 }, time = 0;
 function run(g, neg) {
   const c = { ok: 0, safe: 0, wrong: 0 }, notes = [];
   for (let i = 0; i < g.n; i++) {
     const { opt, expect } = g.make(i), img = Synth.render(opt), t0 = preciseTime();
-    const r = DiceVision.analyze(img); time += preciseTime() - t0; T.n++;
+    let r = DiceVision.analyze(img); time += preciseTime() - t0; T.n++;
+    if (g.tap) { // タップなしの結果を記録してから、タップありで読み直す
+      const b = judge(r, expect); g.before = g.before || { ok: 0, safe: 0, wrong: 0 }; g.before[b]++;
+      r = DiceVision.analyze(img, { hints: taps(opt, img, g.tap, i) });
+    }
     const vals = r.dice.map(d => d.value).sort(), can = vals.length === 2 && !r.unknown.length;
     const got = vals.join(',') + (r.unknown.length ? ' ?x' + r.unknown.length : '');
-    let k;
-    if (neg) k = can ? 'wrong' : 'ok';
-    else if (!can) k = 'safe';
-    else k = vals.join() === expect.slice().sort().join() ? 'ok' : 'wrong';
+    const k = neg ? (can ? 'wrong' : 'ok') : judge(r, expect);
     c[k]++; T[k]++;
     if (k !== 'ok') notes.push(`${k === 'wrong' ? '★WRONG' : 'safe'} #${i}[${opt.bg}] 正解${expect} 結果「${got}」`);
   }
-  print(`${g.name}: OK ${c.ok}/${g.n}  読めず(押せない) ${c.safe}  誤読 ${c.wrong}`);
+  if (g.before) print(`${g.name}（タップなしだと: OK ${g.before.ok} / 読めず ${g.before.safe} / 誤読 ${g.before.wrong}）`);
+  print(`${g.before ? '  → タップあり' : g.name}: OK ${c.ok}/${g.n}  読めず(押せない) ${c.safe}  誤読 ${c.wrong}`);
   if (only) notes.forEach(s => print('    ' + s));
   else notes.filter(s => s[0] === '★').forEach(s => print('    ' + s));
 }
-const ALL = Cases.GROUPS.map(g => [g, false]).concat(Cases.NEG.map(g => [g, true]));
+const ALL = Cases.GROUPS.map(g => [g, false]).concat(Cases.NEG.map(g => [g, true]), Cases.TAP.map(g => [g, false]));
 ALL.forEach(([g, neg], k) => { if (!only || only.includes(k)) run(g, neg); });
 print(`合計 ${T.n}枚: 期待どおり ${T.ok} / 読めず(安全) ${T.safe} / 誤読 ${T.wrong}   解析 平均 ${(time / T.n * 1000).toFixed(1)}ms`);

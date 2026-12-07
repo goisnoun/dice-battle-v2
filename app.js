@@ -8,6 +8,10 @@
   const { VISION, analyze, coverCrop, Vote } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
+  const SHOT_WIDTH = 1280;       // タップ読み取り（静止画）の最大処理幅
+  const SHOT_FRAMES = 3;         // タップした1枚＋直後の2枚で多数決
+  const SHOT_GAP = 110;          // その間隔(ms)
+  const TAP_HINT_AFTER = 1500;   // 「？」がこれだけ続いたら「タップしてみて」を出す(ms)
   const vote = new Vote(5, 3);   // 直近5回のうち3回以上同じなら確定
   const NAMES = ['あなた', '敵'];
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
@@ -27,6 +31,9 @@
   let latest = null;          // 最新1回の読み取り
   let showDebug = true;
   let lockUntil = 0;          // 交代直後の誤タップ防止
+  let still = null;           // タップ読み取りで止めた画像 { frames, idx, reading, shaky, hints }
+  let shooting = false;
+  let unknownSince = 0;       // ライブで「？」が続いている時間の起点
 
   /* ---------- 画面切り替え ---------- */
   function show(id) {
@@ -46,7 +53,8 @@
   }
 
   function beginTurn() {
-    vote.reset(); stable = null; latest = null; confirmed = null; rereads = 0;
+    vote.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0;
+    leaveStill();
     lockUntil = performance.now() + 1200;
     const t = game.turn, prev = game.last[1 - t];
     const el = $('turn');
@@ -90,11 +98,14 @@
       hints.hidden = true;
       $('btn-ok').disabled = true;
       $('btn-reread').disabled = true;
+      $('btn-shot').disabled = true;
       $('btn-fix').textContent = camera.error ? '✏️ 目を入力' : '✏️ 目を直す';
       return;
     }
     $('btn-fix').textContent = '✏️ 目を直す';
     $('btn-reread').disabled = game.busy || game.over;
+    $('btn-shot').disabled = game.busy || game.over || shooting;
+    $('hint-tap').hidden = true;
     if (confirmed) {
       // 確認状態：読み取った目を大きく出して「合ってますか？」
       const read = confirmed.dice.map(d => d.value), res = calcDamage(read, game.last[1 - game.turn]);
@@ -106,19 +117,30 @@
       return;
     }
     // 読み取り中：2個とも緑で確定するまで攻撃できない（「？」や個数違いは理由とヒントを表示）
-    const j = judge(stable);
-    const read = stable ? stable.dice.map(d => d.value) : [];
-    const shown = read.map(v => FACE[v] + v).join('　') + (stable && stable.unknown.length ? '　？' : '');
+    const cur = still ? still.reading : stable;
+    const j = still && !cur ? { ok: false, reason: '📸 読み取り中…', wait: true } : judge(cur);
+    const read = cur ? cur.dice.map(d => d.value) : [];
+    const shown = read.map(v => FACE[v] + v).join('　') + (cur && cur.unknown.length ? '　？' : '');
     box.classList.add('bad');
-    main.innerHTML = (j.wait && rereads ? '読み取り直し中…' : j.reason) + (shown ? `　<span class="dice">${shown}</span>` : '');
-    calc.textContent = j.wait && rereads ? 'カメラの角度や距離を少し変えると、読み直しやすくなります' : '';
-    hints.hidden = !!j.wait;
+    if (still && still.shaky) {
+      main.textContent = '📸 ぶれたかもしれません';
+      calc.textContent = 'カメラを止めて、もう一度タップ（または「📸 読み取る」）してね';
+    } else {
+      main.innerHTML = (still && cur ? '📸 ' : '') + (j.wait && rereads && !still ? '読み取り直し中…' : j.reason) + (shown ? `　<span class="dice">${shown}</span>` : '');
+      calc.textContent = j.wait && rereads && !still ? 'カメラの角度や距離を少し変えると、読み直しやすくなります'
+        : still && still.hints.length && cur && !j.ok ? `タップ ${still.hints.length}か所を手がかりに読みました` : '';
+    }
+    hints.hidden = !!j.wait && !(still && still.shaky);
+    // 「？」が続くとき（止めた画像で「？」のときはすぐ）、タップのヒントも出す
+    const unk = cur && cur.unknown.length > 0;
+    $('hint-tap').hidden = !(unk && (still || (unknownSince && performance.now() - unknownSince > TAP_HINT_AFTER)));
     $('btn-ok').disabled = true;
   }
 
   function reread() { // その場でカメラ読み取りに戻る（候補と多数決をリセット）
     if (game.busy || game.over || !camera.on) return;
-    confirmed = null; stable = null; latest = null;
+    confirmed = null; stable = null; latest = null; unknownSince = 0;
+    leaveStill();
     vote.reset();
     rereads++;
     renderRead();
@@ -132,7 +154,8 @@
     game.turns++;
     track('dice_read', {
       player: t === 0 ? 'you' : 'enemy', method, turn: game.turns, dice: dice.join(','),
-      die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage, rereads
+      die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage, rereads,
+      read_mode: method !== 'camera' ? method : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0
     });
     game.hp[foe] -= res.damage;
     game.last[t] = dice.slice();
@@ -172,7 +195,7 @@
   const fix = [null, null];
   function openFix() {
     if (game.busy || game.over) return;
-    const src = confirmed || stable || latest, read = src ? src.dice.map(d => d.value) : [];
+    const src = confirmed || (still && still.reading) || stable || latest, read = src ? src.dice.map(d => d.value) : [];
     fix[0] = read[0] || null; fix[1] = read[1] || null;    // 読めた分は入れておく
     $('fix-title').textContent = camera.on ? '目を直す' : '目を入力';
     renderFix();
@@ -240,6 +263,7 @@
     if (camera.stream) camera.stream.getTracks().forEach(t => t.stop());
     camera.stream = null; camera.on = false;
     video.srcObject = null;
+    leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
   }
   function stageMsg(text) {
@@ -259,7 +283,7 @@
 
   function step() {
     const vw = video.videoWidth, vh = video.videoHeight, bw = video.clientWidth, bh = video.clientHeight;
-    if (!vw || !vh || !bw || !bh || document.hidden) return;
+    if (!vw || !vh || !bw || !bh || document.hidden || still || shooting) return; // 止めた画像を見ている間は休む
     // 画面に見えている範囲（cover で切り抜かれた部分）だけを解析する
     const c = coverCrop(vw, vh, bw, bh);
     const pw = Math.round(Math.min(VISION.PROC_WIDTH, c.sw)), ph = Math.round(pw * c.sh / c.sw);
@@ -273,6 +297,7 @@
       const v = vote.push(r);
       stable = v ? v.reading : null;
       if (stable && judge(stable).ok && !game.busy && !game.over) confirmed = stable; // 2個とも緑で確定した瞬間に確認状態へ
+      if (stable && stable.unknown.length) { if (!unknownSince) unknownSince = performance.now(); } else unknownSince = 0;
     }
     draw(r, bw, bh);
     if (!game.busy && !game.over) renderRead();
@@ -280,12 +305,15 @@
 
   /* ---------- デバッグ表示 ---------- */
   // 解析画像と表示枠は同じ範囲・同じ縦横比なので、座標は k 倍するだけで重なる
-  function draw(r, bw, bh) {
+  // xf：解析画像の座標 → 表示枠の座標（CSS px）。ライブは切り抜きが枠と同じなので拡大だけ
+  function draw(r, bw, bh, xf) {
     const dpr = window.devicePixelRatio || 1, W = Math.round(bw * dpr), H = Math.round(bh * dpr);
     if (overlay.width !== W || overlay.height !== H) { overlay.width = W; overlay.height = H; }
     octx.clearRect(0, 0, W, H);
-    if (!showDebug) return;
-    const k = W / r.width, lw = Math.max(1.5, 2 * dpr);
+    xf = xf || { s: bw / r.width, ox: 0, oy: 0 };
+    const k = xf.s * dpr, lw = Math.max(1.5, 2 * dpr);
+    octx.setTransform(1, 0, 0, 1, xf.ox * dpr, xf.oy * dpr);  // 以下は (画像座標 × k) で描けば枠に重なる
+    if (!showDebug) { drawTaps(k, dpr); octx.setTransform(1, 0, 0, 1, 0, 0); return; }
     const circle = (p, color, width) => {
       octx.beginPath(); octx.arc(p.x * k, p.y * k, Math.max(3, p.r * k + 2 * dpr), 0, Math.PI * 2);
       octx.strokeStyle = color; octx.lineWidth = width; octx.stroke();
@@ -306,7 +334,122 @@
       for (const p of u.pips) circle(p, '#ff9f1c', lw);
       label('？', (x + w / 2) * k, y * k - 26 * dpr, '#ff9f1c', dpr);
     }
+    drawTaps(k, dpr);
+    octx.setTransform(1, 0, 0, 1, 0, 0);
   }
+  function drawTaps(k, dpr) { // タップした場所の印（①②）
+    if (!still) return;
+    still.hints.forEach((h, i) => {
+      const x = h.x * k, y = h.y * k, rr = 16 * dpr;
+      octx.lineWidth = 3 * dpr; octx.strokeStyle = '#36c5ff';
+      octx.beginPath(); octx.arc(x, y, rr, 0, Math.PI * 2); octx.stroke();
+      octx.beginPath(); octx.moveTo(x - rr * 1.6, y); octx.lineTo(x - rr * 0.5, y); octx.moveTo(x + rr * 0.5, y); octx.lineTo(x + rr * 1.6, y);
+      octx.moveTo(x, y - rr * 1.6); octx.lineTo(x, y - rr * 0.5); octx.moveTo(x, y + rr * 0.5); octx.lineTo(x, y + rr * 1.6); octx.stroke();
+      label('①②'[i], x, y + rr * 1.7, '#36c5ff', dpr);
+    });
+  }
+
+  /* ---------- タップ読み取り（シャッター）と場所ヒント ---------- */
+  function grab(maxW) { // 今のフレームのうち、画面に見えている範囲を切り出す
+    const vw = video.videoWidth, vh = video.videoHeight, bw = video.clientWidth, bh = video.clientHeight;
+    if (!vw || !vh || !bw || !bh) return null;
+    const c = coverCrop(vw, vh, bw, bh);
+    const pw = Math.round(Math.min(maxW, c.sw)), ph = Math.round(pw * c.sh / c.sw);
+    if (proc.width !== pw || proc.height !== ph) { proc.width = pw; proc.height = ph; }
+    pctx.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, pw, ph);
+    return pctx.getImageData(0, 0, pw, ph);
+  }
+  // 止めた画像を今の枠に「いっぱいに切り抜いて」置くときの変換（枠の大きさが変わっても、画像・枠表示・タップ位置がそろう）
+  function stillXform() {
+    const f = still.frames[0], bw = video.clientWidth, bh = video.clientHeight;
+    const sc = Math.max(bw / f.width, bh / f.height);
+    return { s: sc, ox: (bw - f.width * sc) / 2, oy: (bh - f.height * sc) / 2 };
+  }
+  const wait = ms => new Promise(res => setTimeout(res, ms));
+
+  async function shutter(tapAt) { // tapAt: 画面内の割合 {fx, fy}（その場所をヒントにする）
+    if (shooting || !camera.on || game.busy || game.over) return;
+    shooting = true; confirmed = null;
+    const frames = [];
+    for (let i = 0; i < SHOT_FRAMES; i++) {
+      const f = grab(SHOT_WIDTH);
+      if (f && (!frames.length || (f.width === frames[0].width && f.height === frames[0].height))) frames.push(f);
+      if (i < SHOT_FRAMES - 1) await wait(SHOT_GAP);
+    }
+    shooting = false;
+    if (!frames.length || game.busy || game.over) return;
+    const w = frames[0].width, h = frames[0].height;
+    still = { frames, idx: 0, reading: null, shaky: false, hints: tapAt ? [{ x: tapAt.fx * w, y: tapAt.fy * h }] : [] };
+    showStill();
+    renderRead();
+    setTimeout(readStill, 0);                                // 「読み取り中」を先に描いてから解析
+  }
+
+  function readStill() { // 止めた数枚を（タップがあればヒントつきで）解析し、2枚以上一致した結果を採用
+    if (!still) return;
+    const rs = still.frames.map(f => analyze(f, { hints: still.hints }));
+    const keys = rs.map(r => window.DiceVision.readingKey(r)), count = {};
+    keys.forEach(k => { count[k] = (count[k] || 0) + 1; });
+    const need = Math.min(2, rs.length);
+    const winner = Object.keys(count).filter(k => count[k] >= need).sort((a, b) => count[b] - count[a])[0];
+    still.idx = winner === undefined ? 0 : keys.indexOf(winner);
+    still.reading = rs[still.idx];
+    still.shaky = winner === undefined;
+    showStill();
+    if (!still.shaky && judge(still.reading).ok && !game.busy && !game.over) confirmed = still.reading; // 「合ってますか？」へ
+    renderRead();
+  }
+
+  function showStill() { // 止めた画像を映像の上に重ねる（映像と同じ切り抜き・同じ大きさなので枠もずれない）
+    const f = still.frames[still.idx], cv = $('still');
+    cv.width = f.width; cv.height = f.height;
+    cv.getContext('2d').putImageData(f, 0, 0);
+    cv.hidden = false;
+    $('still-tag').hidden = false;
+    $('btn-clear-taps').hidden = !still.hints.length;
+    redrawStill();
+  }
+  function redrawStill() {
+    if (!still) return;
+    const bw = video.clientWidth, bh = video.clientHeight, xf = stillXform(), f = still.frames[0], cv = $('still');
+    Object.assign(cv.style, { left: xf.ox + 'px', top: xf.oy + 'px', width: f.width * xf.s + 'px', height: f.height * xf.s + 'px', right: 'auto', bottom: 'auto' });
+    if (still.reading) draw(still.reading, bw, bh, xf);
+    else { // まだ解析前：タップの印だけ
+      const dpr = window.devicePixelRatio || 1;
+      overlay.width = Math.round(bw * dpr); overlay.height = Math.round(bh * dpr);
+      octx.clearRect(0, 0, overlay.width, overlay.height);
+      octx.setTransform(1, 0, 0, 1, xf.ox * dpr, xf.oy * dpr);
+      drawTaps(xf.s * dpr, dpr);
+      octx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+  }
+  function leaveStill() {
+    still = null;
+    $('still').hidden = true; $('still-tag').hidden = true; $('btn-clear-taps').hidden = true;
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+  }
+
+  function addTap(cx, cy) { // 止めた画像の上のタップ＝サイコロ1個の中心候補（2個まで。3回目は古い方と入れ替え）
+    if (!still || !still.reading) return;
+    const xf = stillXform();
+    still.hints.push({ x: (cx - xf.ox) / xf.s, y: (cy - xf.oy) / xf.s });
+    if (still.hints.length > 2) still.hints.shift();
+    still.reading = null; confirmed = null;
+    showStill(); renderRead();
+    setTimeout(readStill, 0);
+  }
+
+  // 映像エリアのタップ：ライブ中ならシャッター（「？」が続いていたらその場所をヒントに）、止めた画像なら場所ヒント
+  $('stage').addEventListener('click', e => {
+    if (e.target.closest('button') || !camera.on || game.busy || game.over) return;
+    const rect = video.getBoundingClientRect();
+    const fx = (e.clientX - rect.left) / rect.width, fy = (e.clientY - rect.top) / rect.height;
+    if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return;
+    if (still) return addTap(e.clientX - rect.left, e.clientY - rect.top);
+    shutter($('hint-tap').hidden ? null : { fx, fy });
+  });
+  // 枠の大きさが変わったら（下の欄の高さが変わった・回転した）止めた画像と枠表示を置き直す
+  new ResizeObserver(() => redrawStill()).observe($('stage'));
   function label(text, x, y, color, dpr) {
     const w = octx.measureText(text).width + 12 * dpr;
     octx.fillStyle = 'rgba(0,0,0,.65)'; octx.fillRect(x - w / 2, y, w, 24 * dpr);
@@ -324,6 +467,12 @@
     if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera');
   };
   $('btn-reread').onclick = reread;
+  $('btn-shot').onclick = () => { leaveStill(); shutter(null); };
+  $('btn-clear-taps').onclick = () => {
+    if (!still) return;
+    still.hints = []; still.reading = null; confirmed = null;
+    showStill(); renderRead(); setTimeout(readStill, 0);
+  };
   $('btn-fix').onclick = openFix;
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
   $('fix-ok').onclick = () => {

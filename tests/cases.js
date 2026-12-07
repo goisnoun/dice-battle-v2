@@ -64,11 +64,30 @@
     std('1が黒い普通サイズ（外国製）', 1, { oneR: 0.18, oneRed: false }),
     std('机に黒い点のゴミ', 1, R => ({ spots: [[2.6, 2.4, 0.16], [-3, 1.5, 0.2], [2.8, -2.2, 0.12]] }))
   ];
+  // タップ（場所ヒント）つき。同じ画像を「タップなし」「タップあり」で読み比べる
+  // tap: 'both' 2個とも / 'first' 1個だけ / 'off' 机の上（的外れ） / 'same' 同じサイコロを2回
+  const tapGroup = (name, reps, extra, layout, tap) => Object.assign(std('タップ：' + name, reps, extra, layout), { tap: tap || 'both' });
+  const TOUCH = R => ({ touch: R() < 0.5 ? 'flush' : 'corner' });
+  const TAP = [
+    tapGroup('くっつき 面と面', 2, {}, { touch: 'flush' }),
+    tapGroup('くっつき 角と面', 2, {}, { touch: 'corner' }),
+    tapGroup('斜め55度くっつき', 2, { el: 55 }, TOUCH),
+    tapGroup('斜め45度くっつき', 2, { el: 45 }, TOUCH),
+    tapGroup('大小1.5倍＋斜め60度くっつき', 2, { dist: 18, el: 60 }, R => ({ half2: 1.5, touch: R() < 0.5 ? 'flush' : 'corner' })),
+    tapGroup('手の影＋くっつき', 2, { handShadow: { at: 0.3, k: 0.5 } }, TOUCH),
+    tapGroup('目の位置が不ぞろい（±0.07）くっつき', 2, { pipJitter: 0.07 }, TOUCH),
+    tapGroup('目の位置が不ぞろい（±0.10）くっつき', 2, { pipJitter: 0.10 }, TOUCH),
+    tapGroup('目の位置が不ぞろい（±0.10）斜め60度くっつき', 2, { pipJitter: 0.10, el: 60 }, TOUCH),
+    tapGroup('1個だけタップ（もう1個は自動）くっつき', 1, {}, TOUCH, 'first'),
+    tapGroup('的外れ（机の上を2回タップ）くっつき', 1, {}, TOUCH, 'off'),
+    tapGroup('同じサイコロを2回タップ くっつき', 1, {}, TOUCH, 'same'),
+    tapGroup('静止画1280px 斜め55度くっつき', 1, { w: 1280, h: 960, el: 55 }, TOUCH)
+  ];
   // 押せてはいけないケース
   const NEG = [
     group('サイコロ1個だけ', 12, i => ({ opt: { seed: i + 1, bg: BGS[i % 5], az: i * 37, el: 60 + i * 2, dist: 14, dice: [{ x: 0, y: 0, rot: i, half: 1, top: i % 6 + 1, flip: i }] }, expect: null })),
     group('サイコロ3個', 12, i => ({ opt: { seed: i + 1, bg: BGS[i % 5], az: i * 37, el: 75, dist: 20, dice: [0, 1, 2].map(k => ({ x: Math.cos(k * 2.1 + i) * 2.2, y: Math.sin(k * 2.1 + i) * 2.2, rot: i + k, half: 1, top: (i + k * 2) % 6 + 1, flip: k })) }, expect: null })),
     group('サイコロなし（木目・黒い点）', 5, i => ({ opt: { seed: i + 1, bg: BGS[i % 5], dist: 14, dice: [], spots: [[1, 1, 0.2], [-1.2, 0.3, 0.2], [0.2, -1.5, 0.2]] }, expect: null }))
   ];
-  root.Cases = { GROUPS, NEG };
+  root.Cases = { GROUPS, NEG, TAP };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
