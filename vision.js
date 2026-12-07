@@ -26,7 +26,7 @@
     RING_OK: 13,            // 周囲16方向のうち明るくないといけない数
     GROUP_SIZE: [0.76, 1.32], // グループ内の目の大きさ（半径比）
     GLOBAL_SIZE: [0.36, 2.8], // 画像全体での目の大きさ（基準との半径比。大小2倍のサイコロ混在まで想定）
-    RED_ONE_MAX: 4.6,       // 赤い1の目だけはここまで大きくてよい
+    RED_ONE_MAX: 6.5,       // 赤い1の目だけはここまで大きくてよい（日本の1は黒い目の約3倍。大小1.5〜2倍の混在でも落とさない）
     SPACING: [2.1, 4.4],    // 格子の間隔 ÷ 目の半径
     SNAP_TOL: 0.42,         // 格子点からのずれの許容（格子の間隔を1とする）
     MAX_RESIDUAL: 0.17,     // 当てはめ後のずれの許容
@@ -562,18 +562,40 @@
     faces = faces.filter(f => !hidden.includes(f));
     const used = new Set(); faces.forEach(f => f.pips.forEach(p => used.add(p)));
     const lead = faces.length ? faces.reduce((a, b) => (worth(b) > worth(a) ? b : a)) : null;
+    // 余った目の大きさ・形・濃さの基準は、黒い目の面だけから取る。赤い1の目は大きさ（黒の約3倍）も形（くぼみの陰で
+    // ゆがみやすい）も濃さ（Gチャンネルで黒ほど暗くない）も黒い目と違うので、基準にすると、もう1個の黒い目を
+    // 「小さすぎる・側面・薄い」として捨ててしまい、「？」にもならずに消える（実機で報告された症状）
+    const blackFaces = faces.filter(f => !redOne(f));
+    const blackLead = blackFaces.length ? blackFaces.reduce((a, b) => (worth(b) > worth(a) ? b : a)) : null;
     const left = [], dim = [];
     for (const p of blobs) {
       if (used.has(p)) continue;
       if (!lead) { left.push(p); continue; }
-      const near = faces.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
-      const rr = near.value === 1 && near.pips[0].red ? near.r / 1.9 : near.r;
-      if (p.r < 0.7 * rr || p.r > (p.red ? VISION.RED_ONE_MAX : 1.5) * rr) continue;
+      const nearAny = faces.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
+      const isDim = p.ringV < 0.6 * nearAny.light;         // 地がずっと暗い：影の中の面かもしれない（まとまっていれば「？」）
+      if (p.red) {                                          // 赤い丸：1の目の大きさなら残す（決まった赤い1と比べる）
+        const ones = faces.filter(redOne), ref1 = ones.length ? median(ones.map(f => f.r)) : 0;
+        if (blackLead && p.r < 0.7 * blackLead.r) continue;
+        // 側面に見えている赤い1：上面とつぶれ方が違う（形の比較は大きさに関係しないので、黒い目の面とも比べてよい）
+        if (shapeDiff(p.C, nearAny.K) > 1.35 || (p.aspect || 1) < 0.7 * nearAny.aspect) continue;
+        if (ref1 && (p.r < 0.5 * ref1 || p.r > 1.6 * ref1)) continue;
+        if (!isDim) left.push(p); continue;
+      }
+      if (redOne(nearAny)) {                                // いちばん近いのが赤い1の面：その側面だけは除く（大きさでは判断しない）
+        const [u, v] = toFace(nearAny.F, p.x, p.y), m = Math.max(Math.abs(u), Math.abs(v));
+        // 側面の目は上面と違う向きにつぶれて写る。形が上面と同じ丸なら、近くにある別のサイコロの目かもしれないので残す
+        if (m < 3.2 && inSideArea(nearAny, p.x, p.y, true) && (shapeDiff(p.C, nearAny.K) > 1.3 || (blackLead && p.r < 0.86 * blackLead.r))) continue;
+        // 大きさを使わずに側面を見分ける：側面は上面より暗く写り、上面の目とは違うつぶれ方をする（上面どうしは同じ傾きなので同じつぶれ方）
+        if (m > 1.2 && m < 3.2 && (p.ringV < 0.85 * nearAny.light || (p.aspect || 1) < 0.7 * nearAny.aspect)) continue;
+      }
+      if (!blackFaces.length) { (isDim ? dim : left).push(p); continue; } // 黒い目の基準がない：大きさでは捨てない（「？」のグループ側で確かめる）
+      const near = blackFaces.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
+      if (p.r < 0.7 * near.r || p.r > 1.5 * near.r) continue;
       if (shapeDiff(p.C, near.K) > 1.35) continue;          // 側面
-      if (p.ringV < 0.6 * near.pips[0].ringV) { dim.push(p); continue; } // 地がずっと暗い：影の中の面かもしれない（まとまっていれば「？」）
+      if (isDim) { dim.push(p); continue; }
       const [u, v] = toFace(near.F, p.x, p.y), m = Math.max(Math.abs(u), Math.abs(v));
-      if (m > 1.5 && m < 3.2 && p.r < 0.86 * rr) continue;  // すぐ隣の、ひとまわり小さい目＝側面
-      if (p.contrast < 0.75 * lead.pips[0].contrast) continue;
+      if (m > 1.5 && m < 3.2 && p.r < 0.86 * near.r) continue;  // すぐ隣の、ひとまわり小さい目＝側面
+      if (p.contrast < 0.75 * blackLead.pips[0].contrast) continue;
       left.push(p);
     }
     // タップ2つとも読めたときは、両方の面から離れた余り（側面の目など）は数えない
@@ -626,13 +648,16 @@
       blobs: all
     };
   }
+  function redOne(f) { return f.value === 1 && f.pips[0].red; }
   function dist(p, f) { return Math.hypot(p.x - f.center[0], p.y - f.center[1]); }
 
+  // 近い目をまとめる。赤い丸は黒い目と同じグループにしない（大きな赤1個＝1の種。大きな半径で黒い目を巻き込まない）
   function cluster(pips) {
     const groups = [], left = new Set(pips);
     while (left.size) {
       const g = [left.values().next().value]; left.delete(g[0]);
       for (let i = 0; i < g.length; i++) for (const p of Array.from(left)) {
+        if (!!p.red !== !!g[i].red) continue;
         if (Math.hypot(p.x - g[i].x, p.y - g[i].y) < 7 * Math.max(p.r, g[i].r)) { g.push(p); left.delete(p); }
       }
       groups.push(g);
@@ -677,7 +702,8 @@
     MOVE_STEP: 2.0,     // 1回の判定あたりの中心の移動の上限（目の半径の何倍か）
     MOVE_TOTAL: 3.0,    // 見え始めからの中心の移動の上限（目の半径の何倍か）
     SIZE_CHANGE: 1.3,   // 目の大きさの変化の上限（倍）
-    SIZE_SPREAD: 1.6    // グループ内の目の大きさのばらつきの上限（倍）
+    SIZE_SPREAD: 1.6,   // グループ内の目の大きさのばらつきの上限（倍）
+    MERGED: [1.3, 0.7]  // 1つだけ「ほかの目の中央値より1.3倍以上大きい」か「つぶれ方が0.7倍以下」の目があれば、2つの目がくっついて見えている疑い＝数が合わないので昇格しない
   };
   class Stabilizer {
     constructor(opts) { this.o = Object.assign({}, PROMOTE, opts); this.tracks = []; }
@@ -689,6 +715,10 @@
         if (n < 1 || n > 6) continue;
         const rs = g.pips.map(p => p.r);
         if (Math.max(...rs) / Math.min(...rs) > o.SIZE_SPREAD) continue;
+        if (n >= 2) {
+          const mr = median(rs), asp = g.pips.map(p => p.aspect || 1), ma = median(asp);
+          if (g.pips.some((p, i) => rs[i] > o.MERGED[0] * mr || asp[i] < o.MERGED[1] * ma)) continue;
+        }
         const cx = g.pips.reduce((a, p) => a + p.x, 0) / n, cy = g.pips.reduce((a, p) => a + p.y, 0) / n, r = median(rs);
         let t = this.tracks.find(t => !t.taken && t.n === n &&
           Math.hypot(t.x - cx, t.y - cy) < o.MOVE_STEP * Math.max(r, t.r) &&

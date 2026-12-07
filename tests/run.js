@@ -35,19 +35,22 @@ function run(g, neg) {
     const got = vals.join(',') + (r.unknown.length ? ' ?x' + r.unknown.length : '');
     const k = neg ? (can ? 'wrong' : 'ok') : judge(r, expect);
     c[k]++; T[k]++;
+    const gone = x => expect && x.dice.length === 1 && !x.unknown.length; // もう1個が「？」にもならずに消えた
+    if (gone(r)) c.gone = (c.gone || 0) + 1;
     // 安定昇格あり：同じ画像を0.3秒おきに3回見せた扱い（画像が動かないので、「？」は必ず昇格する＝いちばん甘い条件）
     const st = new DiceVision.Stabilizer(); let rp;
     for (const t of [0, 300, 600]) rp = st.apply(r, t);
     const kp = neg ? (rp.dice.length === 2 && !rp.unknown.length ? 'wrong' : 'ok') : judge(rp, expect);
     c['p_' + kp] = (c['p_' + kp] || 0) + 1; P[kp]++;
+    if (gone(rp)) c.p_gone = (c.p_gone || 0) + 1;
     if (kp !== k) notes.push(`昇格で変化 #${i}[${opt.bg}] 正解${expect} 昇格なし${k}→昇格あり${kp}「${rp.dice.map(d => d.value + (d.promoted ? '*' : '')).sort()}${rp.unknown.length ? ' ?' : ''}」`);
     if (k !== 'ok') notes.push(`${k === 'wrong' ? '★WRONG' : 'safe'} #${i}[${opt.bg}] 正解${expect} 結果「${got}」`);
   }
   if (g.before) print(`${g.name}（タップなしだと: OK ${g.before.ok} / 読めず ${g.before.safe} / 誤読 ${g.before.wrong}）`);
-  print(`${g.before ? '  → タップあり' : g.name}: OK ${c.ok}/${g.n}  読めず(押せない) ${c.safe}  誤読 ${c.wrong}   ｜安定昇格あり: OK ${c.p_ok || 0}  読めず ${c.p_safe || 0}  誤読 ${c.p_wrong || 0}`);
+  print(`${g.before ? '  → タップあり' : g.name}: OK ${c.ok}/${g.n}  読めず(押せない) ${c.safe}  誤読 ${c.wrong}${c.gone ? `（うち1個が消えた ${c.gone}）` : ''}   ｜安定昇格あり: OK ${c.p_ok || 0}  読めず ${c.p_safe || 0}  誤読 ${c.p_wrong || 0}${c.p_gone ? `（うち1個が消えた ${c.p_gone}）` : ''}`);
   if (only) notes.forEach(s => print('    ' + s));
   else notes.filter(s => s[0] === '★' || s.includes('→昇格ありwrong')).forEach(s => print('    ' + s));
 }
-const ALL = Cases.GROUPS.map(g => [g, false]).concat(Cases.NEG.map(g => [g, true]), Cases.TAP.map(g => [g, false]));
+const ALL = Cases.GROUPS.map(g => [g, false]).concat(Cases.NEG.map(g => [g, true]), Cases.TAP.map(g => [g, false]), (Cases.RED || []).map(g => [g, false]));
 ALL.forEach(([g, neg], k) => { if (!only || only.includes(k)) run(g, neg); });
 print(`合計 ${T.n}枚: 期待どおり ${T.ok} / 読めず(安全) ${T.safe} / 誤読 ${T.wrong}  ｜安定昇格あり: 期待どおり ${P.ok} / 読めず ${P.safe} / 誤読 ${P.wrong}   解析 平均 ${(time / T.n * 1000).toFixed(1)}ms`);

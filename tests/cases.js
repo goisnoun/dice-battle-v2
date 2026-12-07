@@ -89,5 +89,31 @@
     group('サイコロ3個', 12, i => ({ opt: { seed: i + 1, bg: BGS[i % 5], az: i * 37, el: 75, dist: 20, dice: [0, 1, 2].map(k => ({ x: Math.cos(k * 2.1 + i) * 2.2, y: Math.sin(k * 2.1 + i) * 2.2, rot: i + k, half: 1, top: (i + k * 2) % 6 + 1, flip: k })) }, expect: null })),
     group('サイコロなし（木目・黒い点）', 5, i => ({ opt: { seed: i + 1, bg: BGS[i % 5], dist: 14, dice: [], spots: [[1, 1, 0.2], [-1.2, 0.3, 0.2], [0.2, -1.5, 0.2]] }, expect: null }))
   ];
-  root.Cases = { GROUPS, NEG, TAP };
+  // 赤い大きな1＋黒い目（実機で「1を読むともう1個を読まない」と報告された組み合わせ）
+  // 日本のサイコロの1は面の幅の約半分（黒い目の半径の約2.5〜3倍）。1の大きさ・距離・角度・背景を変える
+  // 「不ぞろい」は黒い目の位置を ±0.13〜0.18 ずらして、パターン照合が決めきれない（実機の「目は見えているのに？」）状態にする
+  function redGroup(name, pair, n, extra, layout) {
+    return group('赤い1：' + name, n, i => {
+      const R = Synth.rng(5000 + i * 7919 + name.length * 131 + (root.SEED_OFFSET || 0) * 104729); for (let k = 0; k < 5; k++) R();
+      const p = R() < 0.5 ? pair : [pair[1], pair[0]];
+      const o = Object.assign({ seed: i * 17 + 3 + (root.SEED_OFFSET || 0) * 977, bg: BGS[i % BGS.length], az: R() * 360, el: 66 + R() * 22,
+        dist: 12 + R() * 8, oneR: 0.44 + R() * 0.12 }, typeof extra === 'function' ? extra(R) : extra || {});
+      return { opt: Object.assign(o, { dice: place(R, p, typeof layout === 'function' ? layout(R) : layout || {}) }), expect: pair };
+    });
+  }
+  const JIT = R => ({ pipJitter: 0.13 + R() * 0.05 });
+  const TOUCH14 = R => ({ touch: R() < 0.5 ? 'flush' : 'corner' });
+  const RED = [
+    redGroup('1と5', [1, 5], 40),
+    redGroup('1と6', [1, 6], 40),
+    redGroup('1と2', [1, 2], 40),
+    redGroup('くっついた1と4', [1, 4], 40, {}, TOUCH14),
+    redGroup('大小混在の1と5（2個目が1.5倍）', [1, 5], 40, { dist: 20 }, { half2: 1.5 }),
+    redGroup('1と5・目の位置が不ぞろい', [1, 5], 40, JIT),
+    redGroup('1と6・目の位置が不ぞろい', [1, 6], 40, JIT),
+    redGroup('1と2・目の位置が不ぞろい', [1, 2], 40, JIT),
+    redGroup('くっついた1と4・目の位置が不ぞろい', [1, 4], 40, JIT, TOUCH14),
+    redGroup('大小混在の1と5・目の位置が不ぞろい', [1, 5], 40, R => Object.assign({ dist: 20 }, JIT(R)), { half2: 1.5 })
+  ];
+  root.Cases = { GROUPS, NEG, TAP, RED };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
