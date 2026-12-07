@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const { MAX_HP, calcDamage, formula } = window.DiceRules;
-  const { VISION, analyze, coverCrop, Vote } = window.DiceVision;
+  const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
   const SHOT_WIDTH = 1280;       // タップ読み取り（静止画）の最大処理幅
@@ -13,6 +13,7 @@
   const SHOT_GAP = 110;          // その間隔(ms)
   const TAP_HINT_AFTER = 1500;   // 「？」がこれだけ続いたら「タップしてみて」を出す(ms)
   const vote = new Vote(5, 3);   // 直近5回のうち3回以上同じなら確定
+  const stab = new Stabilizer(); // オレンジ「？」でも目の数が0.5秒変わらなければ緑に昇格（フォールバック）
   const NAMES = ['あなた', '敵'];
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const $ = id => document.getElementById(id);
@@ -53,7 +54,7 @@
   }
 
   function beginTurn() {
-    vote.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0;
+    vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0;
     leaveStill();
     lockUntil = performance.now() + 1200;
     const t = game.turn, prev = game.last[1 - t];
@@ -109,9 +110,12 @@
     if (confirmed) {
       // 確認状態：読み取った目を大きく出して「合ってますか？」
       const read = confirmed.dice.map(d => d.value), res = calcDamage(read, game.last[1 - game.turn]);
+      const promoted = confirmed.dice.some(d => d.promoted);
       box.classList.remove('bad'); box.classList.add('confirm');
-      main.innerHTML = `<span class="ask-dice">${read.map(v => FACE[v] + v).join(' と ')}</span><span class="ask">合ってますか？</span>`;
+      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map(d => FACE[d.value] + d.value + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '')).join(' と ')}</span><span class="ask">合ってますか？</span>`;
+      calc.innerHTML = '';
       calc.textContent = formula(res) + (res.same ? '　揃い目！' : '') + (res.linked ? '　リンク！' : '');
+      if (promoted) calc.insertAdjacentHTML('beforeend', '<span class="pm-note">　⏱＝目の数で判定（並びは未確認）</span>');
       hints.hidden = true;
       $('btn-ok').disabled = game.busy || game.over;
       return;
@@ -141,7 +145,7 @@
     if (game.busy || game.over || !camera.on) return;
     confirmed = null; stable = null; latest = null; unknownSince = 0;
     leaveStill();
-    vote.reset();
+    vote.reset(); stab.reset();
     rereads++;
     renderRead();
   }
@@ -155,7 +159,8 @@
     track('dice_read', {
       player: t === 0 ? 'you' : 'enemy', method, turn: game.turns, dice: dice.join(','),
       die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage, rereads,
-      read_mode: method !== 'camera' ? method : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0
+      read_mode: method !== 'camera' ? method : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
+      promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0
     });
     game.hp[foe] -= res.damage;
     game.last[t] = dice.slice();
@@ -290,7 +295,7 @@
     if (proc.width !== pw || proc.height !== ph) { proc.width = pw; proc.height = ph; }
     pctx.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, pw, ph);
     const t0 = performance.now();
-    const r = analyze(pctx.getImageData(0, 0, pw, ph));
+    const r = stab.apply(analyze(pctx.getImageData(0, 0, pw, ph)), performance.now());
     r.ms = performance.now() - t0;
     latest = r;
     if (!confirmed) { // 確認中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
@@ -321,6 +326,13 @@
     for (const p of r.ignored) circle(p, 'rgba(170,176,186,.85)', lw);
     octx.font = `bold ${Math.round(18 * dpr)}px sans-serif`; octx.textBaseline = 'top';
     for (const d of r.dice) {
+      if (d.promoted) { // 安定昇格：並びは確かめていないので点線の枠＋⏱の印
+        const [x, y, w, h] = d.box;
+        octx.setLineDash([8 * dpr, 6 * dpr]); octx.strokeStyle = '#2ee66b'; octx.lineWidth = lw; octx.strokeRect(x * k, y * k, w * k, h * k); octx.setLineDash([]);
+        for (const p of d.pips) circle(p, '#2ee66b', lw * 1.4);
+        label(d.value + '⏱', (x + w / 2) * k, y * k - 26 * dpr, '#2ee66b', dpr);
+        continue;
+      }
       octx.beginPath();
       d.quad.forEach((q, i) => (i ? octx.lineTo(q[0] * k, q[1] * k) : octx.moveTo(q[0] * k, q[1] * k)));
       octx.closePath(); octx.strokeStyle = '#2ee66b'; octx.lineWidth = lw; octx.stroke();

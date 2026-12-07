@@ -668,5 +668,48 @@
     }
   }
 
-  root.DiceVision = { VISION, analyze, coverCrop, Vote, readingKey };
+  /* ---------- 安定昇格（フォールバック） ---------- */
+  // オレンジ「？」のグループでも、目の数（1〜6）が HOLD ミリ秒変わらず、位置と大きさも大きく動いていなければ、
+  // 目の数をそのまま目として緑に昇格させる。パターン照合で決まった目（即・緑）はそのまま。
+  // 並びは確かめていないので、昇格した目には promoted: true を付け、画面で印を出して「合ってますか？」で人が確かめる。
+  const PROMOTE = {
+    HOLD: 500,          // 目の数が変わらない時間(ms)
+    MOVE_STEP: 2.0,     // 1回の判定あたりの中心の移動の上限（目の半径の何倍か）
+    MOVE_TOTAL: 3.0,    // 見え始めからの中心の移動の上限（目の半径の何倍か）
+    SIZE_CHANGE: 1.3,   // 目の大きさの変化の上限（倍）
+    SIZE_SPREAD: 1.6    // グループ内の目の大きさのばらつきの上限（倍）
+  };
+  class Stabilizer {
+    constructor(opts) { this.o = Object.assign({}, PROMOTE, opts); this.tracks = []; }
+    reset() { this.tracks = []; }
+    apply(reading, now) {
+      const o = this.o, next = [], promoted = [];
+      for (const g of reading.unknown) {
+        const n = g.pips.length;
+        if (n < 1 || n > 6) continue;
+        const rs = g.pips.map(p => p.r);
+        if (Math.max(...rs) / Math.min(...rs) > o.SIZE_SPREAD) continue;
+        const cx = g.pips.reduce((a, p) => a + p.x, 0) / n, cy = g.pips.reduce((a, p) => a + p.y, 0) / n, r = median(rs);
+        let t = this.tracks.find(t => !t.taken && t.n === n &&
+          Math.hypot(t.x - cx, t.y - cy) < o.MOVE_STEP * Math.max(r, t.r) &&
+          Math.hypot(t.x0 - cx, t.y0 - cy) < o.MOVE_TOTAL * Math.max(r, t.r) &&
+          Math.max(r / t.r, t.r / r) < o.SIZE_CHANGE);
+        if (t) { t.taken = true; Object.assign(t, { x: cx, y: cy, r }); }
+        else t = { n, x: cx, y: cy, x0: cx, y0: cy, r, since: now, taken: true };
+        next.push(t);
+        if (now - t.since >= o.HOLD) promoted.push({ g, cx, cy, r });
+      }
+      next.forEach(t => { t.taken = false; });
+      this.tracks = next;
+      if (!promoted.length) return reading;
+      const out = Object.assign({}, reading);
+      out.unknown = reading.unknown.filter(g => !promoted.some(p => p.g === g));
+      out.dice = reading.dice.concat(promoted.map(({ g, cx, cy, r }) => ({
+        value: g.pips.length, promoted: true, score: 0, pips: g.pips, center: [cx, cy], box: g.box, size: 0
+      }))).sort((a, b) => a.value - b.value);
+      return out;
+    }
+  }
+
+  root.DiceVision = { VISION, PROMOTE, analyze, coverCrop, Vote, Stabilizer, readingKey };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

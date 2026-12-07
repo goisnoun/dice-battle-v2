@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>サイコロバトル v2</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -159,14 +159,15 @@
       <li><span class="sw green"></span> 緑：読めた目（枠の数字がそのサイコロの目）</li>
       <li><span class="sw gray"></span> グレー：無視した丸（横の面の目・ゴミなど）</li>
       <li><span class="sw orange"></span> オレンジの枠と「？」：読めなかった所</li>
+      <li>点線の緑と「⏱」：並びでは決めきれなかったが、目の数が0.5秒変わらなかったので、その数で決めた目（「合ってますか？」でよく確かめてね）</li>
     </ul>
     <p class="small">カメラが使えないときも「✏️ 目を入力」で遊べます。</p>
     <button id="howto-close" class="btn primary">閉じる</button>
   </div>
 </div>
 
-<script src="rules.js?v=8"></script>
-<script src="vision.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="rules.js?v=9"></script>
+<script src="vision.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
