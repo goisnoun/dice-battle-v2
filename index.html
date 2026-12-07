@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -30,13 +30,16 @@
     <p class="lead">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
     <ul class="rule-mini">
       <li>HPは2人とも <b>50</b>。ダメージ ＝ 合計 × 役</li>
-      <li>ピンゾロ（1・1・1）<b>×5</b>　ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
+      <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
+      <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
       <li>目あり（ペア＋1個）：合計 ＋ 残りの目</li>
       <li>ヒフミ（1・2・3）は <b>×0.5</b>…</li>
     </ul>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
+    <div class="mode-row"><span>モード</span><div id="mode-pick" class="seg"><button data-mode="kids">🧒 キッズ</button><button data-mode="adult">🍺 おとな</button></div></div>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
-    <button id="btn-howto" class="btn">📖 遊び方・撮影のコツ</button>
+    <button id="btn-zukan" class="btn">📖 モンスター図鑑</button>
+    <button id="btn-howto" class="btn">❓ 遊び方・撮影のコツ</button>
     <p class="small">1台のスマホ／タブレットを交代で使う、2人対戦です。</p>
   </div>
 </section>
@@ -48,12 +51,14 @@
       <div class="f-name">🔵 あなた</div>
       <div class="hpbar"><div class="hpfill"></div></div>
       <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-mon"></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
       <div class="f-name">🔴 相手</div>
       <div class="hpbar"><div class="hpfill"></div></div>
       <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-mon"></div>
       <div class="pop" hidden></div>
     </div>
   </header>
@@ -67,7 +72,7 @@
     <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（3個まで）</div>
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
-    <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次のターンで再開します</small></div>
+    <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次の人が「振った！」を押すと再開します</small></div>
     <button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button>
   </div>
 
@@ -93,7 +98,24 @@
     </div>
   </div>
 
-  <div id="cutin" class="cutin" hidden><div class="cutin-band"><span id="cutin-text"></span><small id="cutin-sub"></small></div></div>
+  <!-- 召喚バナー：役・モンスター名（大きく）・召喚の文言・説明文（今のモード）・イラスト枠（準備中）・図鑑登録 -->
+  <div id="cutin" class="cutin" hidden><div class="cutin-band">
+    <span id="cutin-text"></span>
+    <b id="cutin-name" class="cutin-name"></b>
+    <small id="cutin-sub"></small>
+    <div class="cutin-info"><div id="cutin-art" class="art"></div><p id="cutin-desc"></p></div>
+    <div id="cutin-new" class="cutin-new" hidden>📖 図鑑に登録！</div>
+  </div></div>
+
+  <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
+  <div id="banner" class="banner" hidden>
+    <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
+    <div class="banner-who" id="banner-who"></div>
+    <div class="banner-msg">お椀でサイコロを3個振ってね</div>
+    <div class="banner-sub">サイコロを取る・振るあいだは読み取りをお休みしています</div>
+    <button id="btn-rolled" class="btn big banner-btn">🎲 振った！（読み取り開始）</button>
+    <div class="banner-hp" id="banner-hp"></div>
+  </div>
 </section>
 
 <!-- ===== 勝敗画面 ===== -->
@@ -125,10 +147,31 @@
 <div id="dlg-menu" class="modal" hidden>
   <div class="sheet">
     <h2>メニュー</h2>
-    <button id="menu-howto" class="btn">📖 遊び方・撮影のコツ</button>
+    <button id="menu-zukan" class="btn">📖 モンスター図鑑</button>
+    <button id="menu-howto" class="btn">❓ 遊び方・撮影のコツ</button>
     <button id="menu-camera" class="btn">📷 カメラを再起動</button>
     <button id="menu-quit" class="btn">🏳️ 対戦をやめてトップへ</button>
     <button id="menu-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+
+<!-- ===== モンスター図鑑 ===== -->
+<div id="dlg-zukan" class="modal" hidden>
+  <div class="sheet zukan">
+    <h2>📖 モンスター図鑑 <span id="zukan-count" class="zk-count"></span></h2>
+    <div class="zk-bar"><div id="zukan-bar"></div></div>
+    <div id="zukan-list" class="zk-list"></div>
+    <button id="zukan-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+<div id="dlg-zukan-detail" class="modal" hidden>
+  <div class="sheet zd">
+    <div class="zd-head"><span id="zd-no" class="zk-no"></span><span id="zd-yaku" class="zk-yaku"></span></div>
+    <h2 id="zd-name"></h2>
+    <div id="zd-art" class="art big"></div>
+    <div id="zd-mode" class="seg"><button data-mode="kids">🧒 キッズ</button><button data-mode="adult">🍺 おとな</button></div>
+    <p id="zd-text" class="zd-text"></p>
+    <button id="zd-close" class="btn primary">もどる</button>
   </div>
 </div>
 
@@ -137,25 +180,24 @@
   <div class="sheet scroll">
     <h2>📖 遊び方</h2>
     <ol>
-      <li>自分のターンになったら、お椀の中で実物のサイコロを <b>3個</b> 振る（チンチロの作法）</li>
-      <li>スマホ／タブレットを手に持って、お椀の中のサイコロを映す</li>
+      <li>ターンのはじめは「○○のターン」の画面になる（このあいだは読み取りをお休み）。サイコロを取って、お椀の中で実物のサイコロを <b>3個</b> 振る（チンチロの作法）</li>
+      <li>振り終わったら <b>「🎲 振った！」</b>。カメラの映像が出るので、お椀の中のサイコロを映す</li>
       <li>3個とも緑になると「⚄5 と ⚂3 と ⚀1　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
       <li>オレンジの「？」が残ったら、下に出る <b>目の数のボタン</b>で正しい数をタップすると、その場で決められる（近道）</li>
       <li>うまく読めないときは、映像を<b>タップ</b>（または「📸 読み取る」）すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついたサイコロを見分けやすくなる（3個まで。「📍 タップを消す」でやり直し）</li>
       <li>違っていたら <b>「🔄 読み取り直す」</b>。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
-      <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
+      <li>攻撃すると、出た役のモンスターが召喚される。そのあと次の人のターンの画面になるので、端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
     <h3>ダメージの計算（出目の合計 × 役）と召喚されるチンチロモンスター</h3>
     <ul>
-      <li><b>ピンゾロ</b>（1・1・1）：×5　超必殺技！</li>
+      <li><b>ピンゾロ</b>（1・1・1）：<b>一撃必殺</b>（ダメージ計算なし。相手のHPをすべて削って即勝利！）</li>
       <li><b>ゾロ目</b>（3つ同じ目）：×3</li>
       <li><b>シゴロ</b>（4・5・6）：×2</li>
       <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
       <li><b>役なし</b>：×1</li>
       <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）</li>
     </ul>
-    <!-- 役ごとのモンスター名は rules.js の対応表から app.js が書き込む（名前をここに直書きしない） -->
-    <ul id="howto-monsters" class="small"></ul>
+    <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。スタート画面で「キッズ／おとな」を選ぶと、モンスターの説明文が変わります。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
       <li>お椀の<b>真上から</b>のぞきこむように映す。斜めだと、お椀のふちでサイコロが隠れたり、ふちの影が落ちたりする</li>
@@ -178,8 +220,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=12"></script>
-<script src="vision.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="rules.js?v=13"></script>
+<script src="vision.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

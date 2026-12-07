@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const { MAX_HP, DICE, TITLE, calcDamage, formula, summon, MONSTERS } = window.DiceRules;
+  const R = window.DiceRules, { MAX_HP, DICE, TITLE, calcDamage, applyDamage, formula, summon, MODE_LABEL } = R;
   const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
@@ -26,7 +26,7 @@
   }
 
   /* ---------- 状態 ---------- */
-  const game = { hp: [MAX_HP, MAX_HP], last: [null, null], turn: 0, turns: 0, busy: false, over: false };
+  const game = { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false };
   let held = null;            // 目の数チップで決めている途中の読み取り（そのときの読み取りを止めて、「？」に数を入れていく）
   let stable = null;          // 多数決で確定した読み取り
   let confirmed = null;       // 確認中の読み取り（3個とも緑で確定した瞬間に固定。「合ってますか？」の対象）
@@ -37,36 +37,58 @@
   let still = null;           // タップ読み取りで止めた画像 { frames, idx, reading, shaky, hints }
   let shooting = false;
   let unknownSince = 0;       // ライブで「？」が続いている時間の起点
-  let paused = false;         // 攻撃したら次のターン開始まで読み取りを止める（置かれたままの前のサイコロを拾わない）
+  // ターンの流れ（状態遷移）：banner（ターン開始バナー。サイコロを取る→振る間。認識停止）→「振った！」→ reading（認識・確認）
+  //   →「合ってる（攻撃）」→ attacking（与ダメージ・召喚。認識停止）→ 次の人の banner …。攻撃後に勝手に認識が再開することはない
+  let phase = 'banner';
+  const reading = () => phase === 'reading';
+
+  /* ---------- 保存（キッズ／おとなモード・図鑑） ---------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } }
+  };
+  let mode = R.mode(store.get('chinchiro.mode', 'kids'));
+  let zukan = R.zukanList(store.get('chinchiro.zukan', [])).filter(x => x.registered).map(x => x.key);
 
   /* ---------- 画面切り替え ---------- */
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-    $('cutin').hidden = true;
+    $('cutin').hidden = true; $('banner').hidden = true;
+    if (id === 'screen-start') renderStart();
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
   const openModal = id => { $(id).hidden = false; };
   const closeModal = id => { $(id).hidden = true; };
 
   function newGame() {
-    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], turn: 0, turns: 0, busy: false, over: false });
+    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false });
     show('screen-battle');
-    renderStatus();
-    beginTurn();
-    track('game_start', { players: 2, max_hp: MAX_HP });
+    showBanner(); // 最初のターンも、ターン開始バナー →「振った！」から
+    track('game_start', { players: 2, max_hp: MAX_HP, mode });
   }
 
-  // 読み取りの一時停止：カメラ自体は止めず（iPad で止める・つけ直すと重い）、映像を暗くして「読んでいない」と分かるようにし、
-  // フレームの解析だけを止める。再開は次のターン開始（beginTurn）のときだけ
-  function pauseReading() {
-    paused = true;
+  // 読み取りの停止：カメラ自体は止めず（iPad で止める・つけ直すと重い）、フレームの解析だけを止める。
+  // 再開するのは「振った！」を押したとき（beginTurn）だけ
+  function stopReading(next) {
+    phase = next;
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
-    $('stage-pause').hidden = false;
+    $('stage-pause').hidden = next !== 'attacking'; // 攻撃中は映像を暗くして「読んでいない」と分かるように
   }
-  function resumeReading() {
-    paused = false;
-    $('stage-pause').hidden = true;
+
+  // ターン開始バナー（全画面）：カメラ映像を隠し、認識を完全に止める。サイコロを取って振り終わったら「振った！」
+  function showBanner() {
+    stopReading('banner');
+    const t = game.turn, foe = 1 - t, b = $('banner');
+    b.className = 'banner' + (t === 1 ? ' foe' : '');
+    $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}のターン`;
+    $('banner-hp').textContent = `HP　${NAMES[0]} ${Math.max(0, game.hp[0])} ／ ${NAMES[1]} ${Math.max(0, game.hp[1])}` +
+      (game.mon[foe] ? `　（${NAMES[foe]}の${game.mon[foe].name}が待ちかまえている）` : '');
+    b.hidden = false;
+    $('turn').classList.toggle('foe', t === 1);
+    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
+    renderStatus(); renderRead();
+    setTimeout(() => { if (!b.hidden) $('btn-rolled').focus(); }, 0);
   }
 
   function beginTurn() {
@@ -74,7 +96,8 @@
     vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
-    resumeReading();
+    $('banner').hidden = true; $('stage-pause').hidden = true;
+    phase = 'reading';
     lockUntil = performance.now() + 1200;
     const t = game.turn;
     const el = $('turn');
@@ -93,11 +116,13 @@
       fill.style.width = pct + '%';
       fill.style.background = pct > 50 ? 'var(--ok)' : pct > 20 ? '#facc15' : 'var(--foe)';
       f.querySelector('.last b').textContent = game.last[i] ? game.last[i].map(v => FACE[v]).join('') + ' ' + game.last[i].join('・') : '－';
+      f.querySelector('.f-mon').textContent = game.mon[i] ? '召喚中：' + game.mon[i].name : '';  // どちらのモンスターが出ているか
     }
   }
 
   /* ---------- 読み取り結果の表示 ---------- */
   function judge(r) { // 攻撃できるか、できないならその理由
+    if (phase === 'banner') return { ok: false, reason: 'サイコロを振ったら「🎲 振った！」を押してね', wait: true };
     if (!r) return { ok: false, reason: '読み取り中…（サイコロを映してね）', wait: true };
     const n = r.dice.length;
     if (r.unknown.length) return { ok: false, reason: r.unknown.some(u => u.multi) ? 'くっついて見える所があります（オレンジの「？×2」）' : r.unknown.some(u => u.edge) ? '画面のはしで切れているサイコロがあります' : '読めない目があります（オレンジの「？」）' };
@@ -122,8 +147,8 @@
       return;
     }
     $('btn-fix').textContent = '✏️ 目を直す';
-    $('btn-reread').disabled = game.busy || game.over;
-    $('btn-shot').disabled = game.busy || game.over || shooting;
+    $('btn-reread').disabled = game.busy || game.over || !reading();
+    $('btn-shot').disabled = game.busy || game.over || shooting || !reading();
     $('hint-tap').hidden = true;
     if (confirmed) {
       // 確認状態：読み取った目を大きく出して「合ってますか？」
@@ -194,7 +219,7 @@
   }
 
   function reread() { // その場でカメラ読み取りに戻る（候補と多数決をリセット）
-    if (game.busy || game.over || !camera.on) return;
+    if (game.busy || game.over || !camera.on || !reading()) return;
     confirmed = null; stable = null; latest = null; unknownSince = 0; held = null;
     leaveStill();
     vote.reset(); stab.reset();
@@ -206,55 +231,70 @@
   function attack(dice, method) {
     if (game.busy || game.over) return;
     game.busy = true;
-    pauseReading(); // 攻撃が始まったら次のターン開始まで読み取りを止める
+    stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
     const t = game.turn, foe = 1 - t, res = calcDamage(dice), sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から）
+    const hit = applyDamage(game.hp[foe], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
+    const z = R.zukanRegister(zukan, sm.key);     // 初登場なら図鑑に登録
+    if (z.isNew) { zukan = z.reg; store.set('chinchiro.zukan', zukan); }
     game.turns++;
     const chips = method === 'camera' && confirmed ? confirmed.dice.filter(d => d.manual).length : 0;
     track('dice_read', {
       player: t === 0 ? 'you' : 'opponent', method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
-      die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus, monster: sm.name, damage: res.damage, rereads,
+      die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus,
+      instant_win: res.instant, monster: sm.name, monster_new: z.isNew, mode, damage: hit.dealt, rereads,
       read_mode: method !== 'camera' ? method : chips ? 'chip' : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
       promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0, chips,
       split: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.split).length : 0
     });
-    game.hp[foe] -= res.damage;
+    game.hp[foe] = hit.hp;  // HPバーは即時反映（一撃必殺は0に）
     game.last[t] = dice.slice();
+    game.mon[t] = sm;
+    if (res.instant) game.instant = true;
     renderRead();
 
     const pop = $('f-' + foe).querySelector('.pop');
     pop.hidden = true; void pop.offsetWidth;
-    pop.textContent = '-' + res.damage; pop.hidden = false;
+    pop.textContent = res.instant ? '一撃必殺！' : '-' + hit.dealt; pop.hidden = false;
     setTimeout(() => { pop.hidden = true; }, 1100);
 
-    // 役ごとのモンスターの召喚テキスト（絵はまだない）。ピンゾロは超必殺技の特別なカットイン。役なしも選ばれたモンスターの名前を出す
+    // 召喚バナー：モンスター名を大きく（絵はまだないのでテキストとイラスト枠だけ）。説明文は今のモード。
+    // ピンゾロは超必殺技の特別なカットイン（必ず出す）。役なしも選ばれたモンスターの名前を出す
     const special = res.yaku.id !== 'none';
     $('cutin-text').textContent = sm.title;
+    $('cutin-name').textContent = sm.name;
     $('cutin-sub').textContent = sm.text;
-    const c = $('cutin'); c.hidden = true; c.className = 'cutin ' + res.yaku.id; void c.offsetWidth; c.hidden = false;
-    setTimeout(() => { c.hidden = true; }, res.yaku.id === 'pinzoro' ? 2400 : special ? 1600 : 1200);
-    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の攻撃！ ${formula(res)}<br><small>${sm.text}</small>`;
+    $('cutin-desc').textContent = R.describe(sm.key, mode);
+    $('cutin-art').textContent = `イラスト準備中（${MODE_LABEL[mode]}）`;
+    $('cutin-new').hidden = !z.isNew;
+    const c = $('cutin'), dur = res.instant ? 3200 : special ? 2600 : 2200;
+    c.hidden = true; c.className = 'cutin ' + res.yaku.id; c.style.setProperty('--dur', dur + 'ms'); void c.offsetWidth; c.hidden = false;
+    setTimeout(() => { c.hidden = true; }, dur);
+    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の${sm.name}！ ${formula(res)}<br><small>${sm.text}${z.isNew ? '　📖 図鑑に登録！' : ''}</small>`;
     renderStatus();
 
     setTimeout(() => {
       game.busy = false;
-      if (game.hp[foe] <= 0) return finish(t);
+      if (hit.ko) return finish(t);
       game.turn = foe;
-      beginTurn();
-    }, res.yaku.id === 'pinzoro' ? 2700 : special ? 1900 : 1500);
+      showBanner(); // 与ダメージ → 次のターン開始バナー（認識は「振った！」まで止めたまま）
+    }, dur + 300);
   }
 
   function finish(winner) {
     game.over = true;
-    track('battle_result', { result: winner === 0 ? 'win' : 'lose', winner: winner === 0 ? 'you' : 'opponent', turns: game.turns, hp_you: Math.max(0, game.hp[0]), hp_opponent: Math.max(0, game.hp[1]) });
+    stopReading('over');
+    const instant = !!game.instant;
+    track('battle_result', { result: winner === 0 ? 'win' : 'lose', winner: winner === 0 ? 'you' : 'opponent', turns: game.turns, instant_win: instant, hp_you: Math.max(0, game.hp[0]), hp_opponent: Math.max(0, game.hp[1]) });
     $('result-title').textContent = winner === 0 ? '🎉 あなたの勝ち！' : '🔴 相手の勝ち！';
-    $('result-text').textContent = `${game.turns}ターンで決着　（あなた HP ${Math.max(0, game.hp[0])} ／ 相手 HP ${Math.max(0, game.hp[1])}）`;
+    $('result-text').textContent = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
+      `${game.turns}ターンで決着　（あなた HP ${Math.max(0, game.hp[0])} ／ 相手 HP ${Math.max(0, game.hp[1])}）`;
     show('screen-result');
   }
 
   /* ---------- 目を直す／手で入力 ---------- */
   const fix = [null, null, null];
   function openFix() {
-    if (game.busy || game.over) return;
+    if (game.busy || game.over || phase === 'banner') return;
     const src = confirmed || (held && held.reading) || (still && still.reading) || stable || latest, read = src ? src.dice.map(d => d.value) : [];
     for (let i = 0; i < DICE; i++) fix[i] = read[i] || null;  // 読めた分は入れておく
     $('fix-title').textContent = camera.on ? '目を直す' : '目を入力';
@@ -324,7 +364,7 @@
     camera.stream = null; camera.on = false;
     video.srcObject = null;
     leaveStill();
-    resumeReading(); // 画面を離れたら一時停止の幕も片付ける（次の対戦は beginTurn から）
+    $('stage-pause').hidden = true; // 画面を離れたら幕も片付ける（次の対戦はターン開始バナーから）
     octx.clearRect(0, 0, overlay.width, overlay.height);
   }
   function stageMsg(text) {
@@ -344,7 +384,7 @@
 
   function step() {
     const vw = video.videoWidth, vh = video.videoHeight, bw = video.clientWidth, bh = video.clientHeight;
-    if (paused || !vw || !vh || !bw || !bh || document.hidden || still || shooting) return; // 攻撃後の一時停止中・止めた画像を見ている間は休む
+    if (!reading() || !vw || !vh || !bw || !bh || document.hidden || still || shooting) return; // ターン開始バナー・攻撃中・止めた画像を見ている間は休む
     // 画面に見えている範囲（cover で切り抜かれた部分）だけを解析する
     const c = coverCrop(vw, vh, bw, bh);
     const pw = Math.round(Math.min(VISION.PROC_WIDTH, c.sw)), ph = Math.round(pw * c.sh / c.sw);
@@ -357,7 +397,7 @@
     if (!confirmed && !held) { // 確認中・目の数チップで決めている途中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
       const v = vote.push(r);
       stable = v ? v.reading : null;
-      if (stable && judge(stable).ok && !game.busy && !game.over && !held) confirmed = stable; // 3個とも緑で確定した瞬間に確認状態へ
+      if (stable && judge(stable).ok && !game.busy && !game.over && !held && reading()) confirmed = stable; // 3個とも緑で確定した瞬間に確認状態へ
       if (stable && stable.unknown.length) { if (!unknownSince) unknownSince = performance.now(); } else unknownSince = 0;
     }
     draw(r, bw, bh);
@@ -436,7 +476,7 @@
   const wait = ms => new Promise(res => setTimeout(res, ms));
 
   async function shutter(tapAt) { // tapAt: 画面内の割合 {fx, fy}（その場所をヒントにする）
-    if (shooting || !camera.on || game.busy || game.over) return;
+    if (shooting || !camera.on || game.busy || game.over || !reading()) return;
     shooting = true; confirmed = null; held = null;
     const frames = [];
     for (let i = 0; i < SHOT_FRAMES; i++) {
@@ -445,7 +485,7 @@
       if (i < SHOT_FRAMES - 1) await wait(SHOT_GAP);
     }
     shooting = false;
-    if (!frames.length || paused || game.busy || game.over) return;
+    if (!frames.length || !reading() || game.busy || game.over) return;
     const w = frames[0].width, h = frames[0].height;
     still = { frames, idx: 0, reading: null, shaky: false, hints: tapAt ? [{ x: tapAt.fx * w, y: tapAt.fy * h }] : [] };
     showStill();
@@ -510,7 +550,7 @@
 
   // 映像エリアのタップ：ライブ中ならシャッター（「？」が続いていたらその場所をヒントに）、止めた画像なら場所ヒント
   $('stage').addEventListener('click', e => {
-    if (e.target.closest('button') || !camera.on || paused || game.busy || game.over) return;
+    if (e.target.closest('button') || !camera.on || !reading() || game.busy || game.over) return;
     const rect = video.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width, fy = (e.clientY - rect.top) / rect.height;
     if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return;
@@ -525,20 +565,60 @@
     octx.fillStyle = color; octx.textAlign = 'center'; octx.fillText(text, x, y + 3 * dpr);
   }
 
-  // 遊び方：役ごとのモンスター名（rules.js の対応表から書き込む）
-  (function () {
-    const M = MONSTERS, li = (k, t) => `<li>${t}：${k}</li>`, rows = [];
-    rows.push(li(M.pinzoro.name, 'ピンゾロ'));
-    rows.push(li(Object.keys(M.zorome.byFace).map(v => `${v}→${M.zorome.byFace[v]}`).join('、'), 'ゾロ目'));
-    rows.push(li(M.shigoro.name, 'シゴロ'));
-    rows.push(li(Object.keys(M.me.byMe).map(v => `目${v}→${M.me.byMe[v]}`).join('、'), '目あり'));
-    rows.push(li(M.hifumi.name, 'ヒフミ'));
-    rows.push(li(M.none.list.join('、') + ' のどれか', '役なし'));
-    $('howto-monsters').innerHTML = rows.join('');
-  })();
+  /* ---------- キッズ／おとなモード ---------- */
+  function setMode(m) {
+    mode = R.mode(m); store.set('chinchiro.mode', mode);
+    renderStart();
+  }
+  function renderStart() {
+    for (const b of document.querySelectorAll('#mode-pick button')) b.classList.toggle('on', b.dataset.mode === mode);
+    const n = R.zukanCount(zukan);
+    $('btn-zukan').textContent = `📖 モンスター図鑑（${n.have}/${n.total}）`;
+  }
+
+  /* ---------- モンスター図鑑 ---------- */
+  function openZukan() {
+    const n = R.zukanCount(zukan);
+    $('zukan-count').textContent = `${n.have}/${n.total}`;
+    $('zukan-bar').style.width = (n.have / n.total * 100) + '%';
+    const list = $('zukan-list'); list.innerHTML = '';
+    for (const x of R.zukanList(zukan)) {
+      const row = document.createElement('button');
+      row.className = 'zk-row' + (x.registered ? '' : ' unknown');
+      row.innerHTML = `<span class="zk-no">No.${String(x.no).padStart(2, '0')}</span><span class="zk-name"></span><span class="zk-yaku"></span>`;
+      row.querySelector('.zk-name').textContent = x.name;
+      row.querySelector('.zk-yaku').textContent = x.yaku;
+      row.onclick = () => openZukanDetail(x.key, mode);
+      list.appendChild(row);
+    }
+    openModal('dlg-zukan');
+    track('zukan_open', { registered: n.have, total: n.total });
+  }
+  // 詳細：キッズ／おとなの切替ボタンで説明文（と将来のイラスト枠）が切り替わる（ここでの切替は見るだけ。保存したモードは変えない）
+  function openZukanDetail(key, m) {
+    const d = R.zukanDetail(zukan, key, m);
+    $('zd-no').textContent = 'No.' + String(d.no).padStart(2, '0');
+    $('zd-name').textContent = d.name;
+    $('zd-yaku').textContent = d.yaku;
+    $('zd-text').textContent = d.text;
+    $('zd-art').textContent = d.registered ? `イラスト準備中（${MODE_LABEL[d.mode]}）` : '？';
+    $('zd-art').classList.toggle('unknown', !d.registered);
+    for (const b of document.querySelectorAll('#zd-mode button')) {
+      b.classList.toggle('on', b.dataset.mode === d.mode);
+      b.onclick = () => openZukanDetail(key, b.dataset.mode);
+    }
+    openModal('dlg-zukan-detail');
+  }
 
   /* ---------- ボタン ---------- */
   $('btn-start').onclick = newGame;
+  $('btn-rolled').onclick = () => { if (phase === 'banner' && !game.over) beginTurn(); }; // 振り終わったら、カメラ映像と認識を開始
+  $('banner-menu').onclick = () => openModal('dlg-menu');
+  for (const b of document.querySelectorAll('#mode-pick button')) b.onclick = () => setMode(b.dataset.mode);
+  $('btn-zukan').onclick = openZukan;
+  $('menu-zukan').onclick = () => { closeModal('dlg-menu'); openZukan(); };
+  $('zukan-close').onclick = () => { closeModal('dlg-zukan'); renderStart(); };
+  $('zd-close').onclick = () => closeModal('dlg-zukan-detail');
   $('btn-again').onclick = newGame;
   $('btn-top').onclick = () => show('screen-start');
   $('btn-howto').onclick = () => openModal('dlg-howto');

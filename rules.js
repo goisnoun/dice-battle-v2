@@ -2,7 +2,7 @@
  * rules.js — ゲームのルール（画面やカメラに関係しない計算だけ）
  *
  * サイコロは同じ大きさの3個（お椀で振る）。ダメージ ＝ 出目の合計 × 役倍率（チンチロ準拠）
- *   ピンゾロ（1・1・1）         ×5（超必殺技）
+ *   ピンゾロ（1・1・1）         一撃必殺（計算せず、相手の残りHPをすべて削って即勝利）
  *   ゾロ目（3つ同じ目）          ×3
  *   シゴロ（4・5・6）           ×2
  *   目あり（ペア＋残り1個）       ×1 ＋ 残りの目（＝「目」）の数だけ追加ダメージ
@@ -18,7 +18,7 @@
   // 役を決める。dice は3つの目
   function yaku(dice) {
     const s = dice.slice().sort((a, b) => a - b), [a, b, c] = s;
-    if (a === 1 && b === 1 && c === 1) return { id: 'pinzoro', name: 'ピンゾロ', mult: 5 };
+    if (a === 1 && b === 1 && c === 1) return { id: 'pinzoro', name: 'ピンゾロ', mult: null, instant: true }; // 一撃必殺（倍率なし）
     if (a === b && b === c) return { id: 'zorome', name: 'ゾロ目', mult: 3, face: a };
     if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: 2 };
     if (a === 1 && b === 2 && c === 3) return { id: 'hifumi', name: 'ヒフミ', mult: 0.5 };
@@ -26,15 +26,23 @@
     return { id: 'none', name: '役なし', mult: 1 };
   }
 
+  // ダメージ計算。ピンゾロは通常の計算をしない「一撃必殺」（instant: true。相手の残りHPをすべて削る）
   function calcDamage(dice) {
     const sum = dice.reduce((x, y) => x + y, 0), y = yaku(dice);
+    if (y.id === 'pinzoro') return { dice: dice.slice(), sum, yaku: y, mult: null, bonus: 0, damage: null, instant: true };
     const bonus = y.id === 'me' ? y.me : 0;
     const damage = Math.ceil(sum * y.mult) + bonus;
-    return { dice: dice.slice(), sum, yaku: y, mult: y.mult, bonus, damage };
+    return { dice: dice.slice(), sum, yaku: y, mult: y.mult, bonus, damage, instant: false };
+  }
+  // 攻撃を当てたあとの相手のHPと、実際に削った量（一撃必殺は残りHPすべて → 0）
+  function applyDamage(hp, r) {
+    const dealt = r.instant ? Math.max(0, hp) : r.damage;
+    return { hp: r.instant ? 0 : hp - dealt, dealt, ko: r.instant || hp - dealt <= 0 };
   }
 
   // 計算の内訳（画面表示用）例: "シゴロ！ 合計15 ×2 ＝ 30ダメージ"
   function formula(r) {
+    if (r.instant) return 'ピンゾロ！ 一撃必殺！（相手のHPをすべて削る）';
     const head = r.yaku.id === 'none' ? '役なし' : r.yaku.name + '！';
     if (r.yaku.id === 'me') return `${head} 合計${r.sum} ＋ 目${r.bonus} ＝ ${r.damage}ダメージ`;
     if (r.yaku.id === 'none') return `${head} 合計${r.sum} ＝ ${r.damage}ダメージ`;
@@ -42,26 +50,77 @@
     return `${head} 合計${r.sum} ×${r.mult} ＝ ${r.damage}ダメージ`;
   }
 
-  /* ---------- 役 → モンスターの対応表（ここだけ直せば名前・文言が全部変わる） ----------
-   * モンスター名は仮レギュラー（デザイン段階で入れ替わる前提）。文言の {name} にモンスター名が入る。
-   * 役なしは list からランダムに1体。 */
-  const MONSTERS = {
-    pinzoro: { name: 'ゴチサマ', title: '超必殺技！', text: '{name} あらわる！' },
-    zorome: { title: 'ゾロ目！ ×3', text: '{name}召喚！', byFace: { 2: 'ニヤニヤドン', 3: 'サンサンバード', 4: 'ダンマリン', 5: 'ニョーウイング', 6: 'ロクロック' } },
-    shigoro: { name: 'ジマンダー', title: 'シゴロ！ ×2', text: '{name}召喚！' },
-    me: { title: '目あり', text: '{name}召喚！', byMe: { 1: 'なんパンダ', 2: 'ダジャレっクス', 3: 'ミツメタイガー', 4: 'ヨイショマン', 5: 'ゴマスリーヌ', 6: 'ベタベター' } },
-    hifumi: { name: 'スヤスーヤン', title: 'ヒフミ… ×0.5', text: '{name}が眠ってしまった…' },
-    none: { title: '役なし', text: '{name}があらわれた…', list: ['カラオケン', 'タイムリザード', 'ヨッパライオン', 'ムチャブリ', 'クライング'] }
+  /* ---------- モンスター（確定版19体。この表だけ直せば名前・説明・図鑑が全部変わる） ----------
+   * key：役との対応（pinzoro / zorome2〜6 / shigoro / me1〜6 / hifumi / none1〜5。図鑑の登録にも使う）
+   * 名前とロスターはキッズ／おとな共通。モードで切り替わるのは説明文（と将来のイラスト）だけ */
+  const MONSTERS = [
+    { no: 1, key: 'pinzoro', yaku: 'ピンゾロ（1・1・1）', name: 'ごちゴッド', kids: 'いちいちかっこいい最高のモンスター', adult: '飲むと全部おごってくれるモンスター（気づくと勘定済み）' },
+    { no: 2, key: 'zorome2', yaku: 'ゾロ目（2・2・2）', name: 'ニヤニヤドン', kids: '分身して2倍の攻撃をするモンスター', adult: '飲むと同じ話を2回するモンスター' },
+    { no: 3, key: 'zorome3', yaku: 'ゾロ目（3・3・3）', name: 'サンサンバード', kids: '3つの太陽の炎で攻撃するモンスター', adult: '飲むと3軒目まで引っ張るモンスター' },
+    { no: 4, key: 'zorome4', yaku: 'ゾロ目（4・4・4）', name: 'ダンマリン', kids: '沈黙の海に引き込むモンスター', adult: '飲むと黙って空気を重くするモンスター' },
+    { no: 5, key: 'zorome5', yaku: 'ゾロ目（5・5・5）', name: 'ボーコーゴー', kids: '水をためこんで一気に噴射するモンスター', adult: '飲むと膀胱パンパンでトイレにゴーゴーするモンスター' },
+    { no: 6, key: 'zorome6', yaku: 'ゾロ目（6・6・6）', name: 'ロクロック', kids: '岩になって転がって攻撃するモンスター', adult: '飲むと「ろくな話」しかしなくなるモンスター' },
+    { no: 7, key: 'shigoro', yaku: 'シゴロ（4・5・6）', name: 'ジマンダー', kids: '連続エネルギー波が得意なモンスター', adult: '自慢話が止まらないモンスター' },
+    { no: 8, key: 'me1', yaku: '目あり（目1）', name: 'なんパンダ', kids: 'ゴロゴロ可愛くて一目ぼれさせるモンスター', adult: '飲むと口説きだすモンスター' },
+    { no: 9, key: 'me2', yaku: '目あり（目2）', name: 'ダジャレックス', kids: '2回攻撃する恐竜', adult: '飲むとオヤジギャグが止まらないモンスター' },
+    { no: 10, key: 'me3', yaku: '目あり（目3）', name: 'ミツメタイガー', kids: '3つ目で未来が見えるモンスター', adult: '目線を逸らさず、ずっと見てくる。酔っているのか分かりづらい' },
+    { no: 11, key: 'me4', yaku: '目あり（目4）', name: 'ヨイショマン', kids: '「よいしょ！」の怪力で持ち上げるモンスター', adult: '飲むとお世辞とヨイショが止まらないモンスター' },
+    { no: 12, key: 'me5', yaku: '目あり（目5）', name: 'ゴマスリーヌ', kids: 'ゴマの香りで相手を眠らせるモンスター', adult: '飲むと上司へのゴマすりが全開になるモンスター' },
+    { no: 13, key: 'me6', yaku: '目あり（目6）', name: 'ベタベター', kids: 'アメーバ状のモンスターで近距離攻撃', adult: '飲むと距離感がバグるモンスター' },
+    { no: 14, key: 'hifumi', yaku: 'ヒフミ（1・2・3）', name: 'スヤスーヤン', kids: 'ただ眠ってしまって何もしないモンスター', adult: '寝てしまって時間もお金も無駄にするモンスター' },
+    { no: 15, key: 'none1', yaku: '役なし', name: 'カラオケン', kids: '歌の力で攻撃するモンスター', adult: '飲むとマイクを離さないモンスター' },
+    { no: 16, key: 'none2', yaku: '役なし', name: 'タイムリザード', kids: '時間を遡って攻撃するモンスター', adult: '飲むと反省会が始まるモンスター' },
+    { no: 17, key: 'none3', yaku: '役なし', name: 'コエデッカ', kids: '吠える声がとにかく大きいモンスター', adult: '飲むと声だけ大きくなるモンスター' },
+    { no: 18, key: 'none4', yaku: '役なし', name: 'ムチャブリン', kids: '誰も予想できない無茶な技を出すモンスター', adult: '飲むと無茶ぶりが始まるモンスター' },
+    { no: 19, key: 'none5', yaku: '役なし', name: 'クライクライ', kids: '涙の力で攻撃するモンスター', adult: '飲むと泣き出すモンスター' }
+  ];
+  const byKey = {}; for (const m of MONSTERS) byKey[m.key] = m;
+  // 召喚の文言（役ごと）。{name} にモンスター名が入る
+  const SUMMON_TEXT = {
+    pinzoro: { title: '一撃必殺！', text: '{name} あらわる！ 相手のHPをすべて削る！' },
+    zorome: { title: 'ゾロ目！ ×3', text: '{name}召喚！' },
+    shigoro: { title: 'シゴロ！ ×2', text: '{name}召喚！' },
+    me: { title: '目あり', text: '{name}召喚！' },
+    hifumi: { title: 'ヒフミ… ×0.5', text: '{name}が眠ってしまった…' },
+    none: { title: '役なし', text: '{name}があらわれた…' }
   };
+  const MODES = ['kids', 'adult'], MODE_LABEL = { kids: 'キッズ', adult: 'おとな' };
+  const mode = m => (MODES.includes(m) ? m : 'kids'); // 保存値が壊れていたらキッズ
 
   // 役に対応するモンスターと文言。rand: 0〜1 の乱数（役なしの1体を選ぶ。テストでは固定できる）
   function summon(y, rand) {
-    const m = MONSTERS[y.id];
-    const name = m.name || (m.byFace && m.byFace[y.face]) || (m.byMe && m.byMe[y.me]) ||
-      (m.list && m.list[Math.min(m.list.length - 1, Math.floor((rand === undefined ? Math.random() : rand) * m.list.length))]) || TITLE;
-    const title = y.id === 'me' ? `目あり（${y.me}の目）` : m.title;
-    return { id: y.id, name, title, text: m.text.replace('{name}', name) };
+    let key = y.id;
+    if (y.id === 'zorome') key = 'zorome' + y.face;
+    else if (y.id === 'me') key = 'me' + y.me;
+    else if (y.id === 'none') {
+      const list = MONSTERS.filter(m => m.key.startsWith('none'));
+      key = list[Math.min(list.length - 1, Math.floor((rand === undefined ? Math.random() : rand) * list.length))].key;
+    }
+    const m = byKey[key], t = SUMMON_TEXT[y.id];
+    const title = y.id === 'me' ? `目あり（${y.me}の目）` : t.title;
+    return { id: y.id, key, no: m.no, name: m.name, title, text: t.text.replace('{name}', m.name), monster: m };
+  }
+  // モンスターの説明文（今のモード）
+  const describe = (key, m) => (byKey[key] ? byKey[key][mode(m)] : '');
+
+  /* ---------- 図鑑（登録済みの key の配列で表す。保存は app.js が localStorage に） ---------- */
+  const clean = reg => MONSTERS.map(m => m.key).filter(k => (reg || []).includes(k)); // 知らない key・重複を落として図鑑順に
+  function zukanRegister(reg, key) { // 初登場なら登録。{ reg: 新しい配列, isNew }
+    const r = clean(reg);
+    if (!byKey[key] || r.includes(key)) return { reg: r, isNew: false };
+    return { reg: clean(r.concat([key])), isNew: true };
+  }
+  function zukanList(reg) { // 一覧：未登録は名前を「？？？」、役だけヒント
+    const r = clean(reg);
+    return MONSTERS.map(m => ({ no: m.no, key: m.key, yaku: m.yaku, registered: r.includes(m.key), name: r.includes(m.key) ? m.name : '？？？' }));
+  }
+  const zukanCount = reg => ({ have: clean(reg).length, total: MONSTERS.length });
+  function zukanDetail(reg, key, m) { // 詳細：未登録は「まだ出会っていない」
+    const x = byKey[key]; if (!x) return null;
+    const ok = clean(reg).includes(key);
+    return { no: x.no, key, yaku: x.yaku, registered: ok, mode: mode(m), name: ok ? x.name : '？？？',
+      text: ok ? x[mode(m)] : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, yaku, calcDamage, formula, MONSTERS, summon };
+  root.DiceRules = { MAX_HP, DICE, TITLE, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

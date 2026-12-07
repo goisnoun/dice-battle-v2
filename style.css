@@ -104,8 +104,8 @@ h1 small { font-size: .5em; color: var(--sub); }
 }
 
 /* ---------- 必殺技カットイン（初期は hidden） ---------- */
-.cutin { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; z-index: 20; background: rgba(0,0,0,.35); animation: fade 1.6s forwards; }
-.cutin-band { width: 100%; padding: 18px 0; background: linear-gradient(90deg, #ff3d3d, #ffb000); transform: skewY(-6deg); text-align: center; animation: slide 1.6s ease-out forwards; }
+.cutin { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; z-index: 20; background: rgba(0,0,0,.35); animation: fade var(--dur, 1.6s) forwards; }
+.cutin-band { width: 100%; padding: 18px 0; background: linear-gradient(90deg, #ff3d3d, #ffb000); transform: skewY(-6deg); text-align: center; animation: slide var(--dur, 1.6s) ease-out forwards; }
 .cutin-band span { display: inline-block; transform: skewY(6deg); font-size: clamp(28px, 7vw, 56px); font-weight: 900; text-shadow: 0 3px 0 #7a1010, 0 0 12px #000; }
 @keyframes slide { 0% { transform: translateX(-110%) skewY(-6deg); } 18%, 80% { transform: translateX(0) skewY(-6deg); } 100% { transform: translateX(110%) skewY(-6deg); } }
 @keyframes fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
@@ -140,9 +140,51 @@ h1 small { font-size: .5em; color: var(--sub); }
 .cutin.hifumi .cutin-band { background: linear-gradient(90deg, #4b5563, #94a3b8); }
 .cutin.hifumi .cutin-band span, .cutin.hifumi .cutin-band small { text-shadow: 0 2px 0 #1f2937; }
 .cutin.me .cutin-band { background: linear-gradient(90deg, #2563eb, #22d3ee); }
-.cutin.pinzoro { background: rgba(0,0,0,.6); animation-duration: 2.4s; }
-.cutin.pinzoro .cutin-band { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); animation-duration: 2.4s; padding: 28px 0; }
+.cutin.pinzoro { background: rgba(0,0,0,.6); }
+.cutin.pinzoro .cutin-band { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); padding: 28px 0; }
 .cutin.pinzoro .cutin-band span { font-size: clamp(36px, 10vw, 80px); color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
 .cutin.pinzoro .cutin-band small { color: #7a1010; text-shadow: 0 2px 0 #fff; }
 .cutin.none .cutin-band { background: linear-gradient(90deg, #6b7280, #a8a29e); padding: 12px 0; }
 .cutin.none .cutin-band span { font-size: clamp(22px, 5vw, 40px); }
+
+/* ===== 第8弾：召喚バナー・ターン開始バナー・モード・図鑑 ===== */
+.f-mon { font-size: 12px; font-weight: 700; color: #ffd166; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cutin-name { display: block; transform: skewY(6deg); font-size: clamp(34px, 9vw, 72px); font-weight: 900; line-height: 1.15; color: #fff; text-shadow: 0 3px 0 #7a1010, 0 0 14px #000; }
+.cutin-info { transform: skewY(6deg); display: flex; gap: 10px; align-items: center; justify-content: center; margin: 8px auto 0; max-width: 92%; }
+.cutin-info p { margin: 0; font-size: clamp(14px, 3.4vw, 20px); font-weight: 700; text-align: left; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+.art { flex: none; width: 64px; height: 64px; border: 2px dashed rgba(255,255,255,.7); border-radius: 10px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.3; padding: 4px; background: rgba(0,0,0,.25); }
+.art.big { width: 140px; height: 140px; font-size: 13px; margin: 0 auto; }
+.art.unknown { font-size: 56px; color: var(--sub); }
+.cutin-new { transform: skewY(6deg); display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 99px; background: #fff; color: #b45309; font-weight: 900; font-size: clamp(15px, 3.6vw, 22px); }
+.cutin.pinzoro .cutin-name { color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
+.cutin.pinzoro .cutin-info p { color: #7a1010; text-shadow: 0 1px 0 #fff; }
+.cutin.none .cutin-name { font-size: clamp(28px, 7vw, 54px); }
+
+.banner { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center;
+  background: radial-gradient(circle at 50% 35%, #4f8fff 0%, #1d4ed8 70%, #1e3a8a 100%); }
+.banner.foe { background: radial-gradient(circle at 50% 35%, #ff7a7e 0%, #dc2626 70%, #7f1d1d 100%); }
+.banner-who { font-size: clamp(34px, 9vw, 64px); font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+.banner-msg { font-size: clamp(20px, 5vw, 32px); font-weight: 800; }
+.banner-sub, .banner-hp { font-size: 14px; opacity: .9; }
+.banner-btn { background: #fff; color: #111; border: 0; font-weight: 900; min-width: min(360px, 90%); font-size: 24px; padding: 18px 22px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+.banner-menu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.3); }
+
+.mode-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mode-row > span { color: var(--sub); font-size: 14px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.seg button { border: 0; background: #2a2f40; padding: 10px 16px; font-size: 16px; cursor: pointer; touch-action: manipulation; }
+.seg button.on { background: var(--me); font-weight: 800; }
+
+.sheet.zukan { max-height: 100%; }
+.zk-count { font-size: 16px; color: #ffd166; margin-left: 6px; }
+.zk-bar { height: 10px; background: #0c0e14; border-radius: 6px; overflow: hidden; }
+.zk-bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #facc15); }
+.zk-list { overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 4px; min-height: 0; flex: 1 1 auto; }
+.zk-row { display: grid; grid-template-columns: 4em 1fr auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: #2a2f40; border-radius: 10px; padding: 9px 10px; cursor: pointer; touch-action: manipulation; }
+.zk-row.unknown .zk-name { color: var(--sub); letter-spacing: 2px; }
+.zk-no { font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.zk-name { font-weight: 800; font-size: 16px; }
+.zk-yaku { font-size: 12px; color: #ffd166; }
+.sheet.zd { text-align: center; align-items: center; }
+.zd-head { display: flex; gap: 10px; justify-content: center; }
+.zd-text { font-size: 17px; line-height: 1.6; min-height: 3.2em; }

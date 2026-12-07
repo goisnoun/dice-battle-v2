@@ -5,7 +5,20 @@ let fail = 0, n = 0;
 function eq(name, got, want) { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; print('NG ' + name + ': ' + g + ' != ' + w); } }
 const { calcDamage, formula, yaku } = DiceRules;
 const Y = d => yaku(d).id, D = d => calcDamage(d).damage;
-eq('ピンゾロ', [Y([1, 1, 1]), D([1, 1, 1])], ['pinzoro', 15]);
+// ピンゾロは一撃必殺：ダメージ計算をせず、相手の残りHPをすべて削って即勝利
+const { applyDamage } = DiceRules;
+{
+  const p = calcDamage([1, 1, 1]);
+  eq('ピンゾロは一撃必殺（計算しない）', [Y([1, 1, 1]), p.instant, p.damage, p.mult], ['pinzoro', true, null, null]);
+  eq('ピンゾロ：満タン50でも即0・勝利', applyDamage(50, p), { hp: 0, dealt: 50, ko: true });
+  eq('ピンゾロ：残り7なら7削って0', applyDamage(7, p), { hp: 0, dealt: 7, ko: true });
+  eq('ピンゾロの内訳は「一撃必殺」', formula(p), 'ピンゾロ！ 一撃必殺！（相手のHPをすべて削る）');
+  eq('ほかの役は一撃必殺ではない', [[2, 2, 2], [4, 5, 6], [1, 2, 3], [1, 3, 6], [6, 6, 1]].map(d => calcDamage(d).instant), [false, false, false, false, false]);
+  eq('ふつうの攻撃は相手HPから引くだけ', applyDamage(50, calcDamage([4, 5, 6])), { hp: 20, dealt: 30, ko: false });
+  eq('ふつうの攻撃でも0以下なら勝ち', applyDamage(10, calcDamage([6, 6, 6])).ko, true);
+}
+// 他の役のダメージ計算は従来どおり
+eq('ゾロ目2（18）', D([2, 2, 2]), 18);
 eq('ゾロ目', [Y([4, 4, 4]), D([4, 4, 4])], ['zorome', 36]);
 eq('シゴロ（順不同）', [Y([6, 4, 5]), D([6, 4, 5])], ['shigoro', 30]);
 eq('ヒフミ（切り上げ）', [Y([3, 1, 2]), D([3, 1, 2])], ['hifumi', 3]);
@@ -18,20 +31,49 @@ eq('内訳 シゴロ', formula(calcDamage([4, 5, 6])), 'シゴロ！ 合計15 ×
 eq('内訳 目あり', formula(calcDamage([2, 2, 5])), '目あり（5の目）！ 合計9 ＋ 目5 ＝ 14ダメージ');
 eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 合計6 ×0.5 ＝ 3ダメージ（半減）');
 eq('内訳 役なし', formula(calcDamage([1, 3, 6])), '役なし 合計10 ＝ 10ダメージ');
-// 役 → モンスター（対応表から引く）
-const { summon, MONSTERS } = DiceRules, S = (d, r) => summon(yaku(d), r);
-eq('ピンゾロ→ゴチサマ', [S([1, 1, 1]).name, S([1, 1, 1]).text], ['ゴチサマ', 'ゴチサマ あらわる！']);
-eq('ゾロ目は目ごと', [2, 3, 4, 5, 6].map(v => S([v, v, v]).name), ['ニヤニヤドン', 'サンサンバード', 'ダンマリン', 'ニョーウイング', 'ロクロック']);
+// 役 → モンスター（確定版。対応表から引く）
+const { summon, MONSTERS, describe, zukanRegister, zukanList, zukanCount, zukanDetail, mode } = DiceRules, S = (d, r) => summon(yaku(d), r);
+eq('ピンゾロ→ごちゴッド（一撃必殺の文言）', [S([1, 1, 1]).name, S([1, 1, 1]).title, S([1, 1, 1]).text], ['ごちゴッド', '一撃必殺！', 'ごちゴッド あらわる！ 相手のHPをすべて削る！']);
+eq('ゾロ目は目ごと', [2, 3, 4, 5, 6].map(v => S([v, v, v]).name), ['ニヤニヤドン', 'サンサンバード', 'ダンマリン', 'ボーコーゴー', 'ロクロック']);
 eq('ゾロ目の文言', S([6, 6, 6]).text, 'ロクロック召喚！');
 eq('シゴロ→ジマンダー', S([5, 4, 6]).text, 'ジマンダー召喚！');
-eq('目ありは目の数ごと', [[2, 2, 1], [1, 1, 2], [1, 1, 3], [1, 1, 4], [1, 1, 5], [1, 1, 6]].map(d => S(d).name), ['なんパンダ', 'ダジャレっクス', 'ミツメタイガー', 'ヨイショマン', 'ゴマスリーヌ', 'ベタベター']);
+eq('目ありは目の数ごと', [[2, 2, 1], [1, 1, 2], [1, 1, 3], [1, 1, 4], [1, 1, 5], [1, 1, 6]].map(d => S(d).name), ['なんパンダ', 'ダジャレックス', 'ミツメタイガー', 'ヨイショマン', 'ゴマスリーヌ', 'ベタベター']);
 eq('ヒフミ→スヤスーヤン', S([3, 2, 1]).text, 'スヤスーヤンが眠ってしまった…');
-eq('役なしは5体からランダム', [0, 0.25, 0.5, 0.75, 0.999].map(r => S([1, 3, 6], r).name), ['カラオケン', 'タイムリザード', 'ヨッパライオン', 'ムチャブリ', 'クライング']);
+eq('役なしは5体からランダム', [0, 0.25, 0.5, 0.75, 0.999].map(r => S([1, 3, 6], r).name), ['カラオケン', 'タイムリザード', 'コエデッカ', 'ムチャブリン', 'クライクライ']);
 eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあらわれた…');
-{ // 仮レギュラー19体がそろっていて、重複がない
-  const names = []; for (const k in MONSTERS) { const m = MONSTERS[k]; if (m.name) names.push(m.name); for (const t of ['byFace', 'byMe']) if (m[t]) for (const v in m[t]) names.push(m[t][v]); if (m.list) names.push(...m.list); }
-  eq('モンスターは19体・重複なし', [names.length, new Set(names).size], [19, 19]);
+{
+  const names = MONSTERS.map(m => m.name);
+  eq('モンスターは19体・名前も key も重複なし', [names.length, new Set(names).size, new Set(MONSTERS.map(m => m.key)).size], [19, 19, 19]);
+  eq('No.は1〜19の連番', MONSTERS.map(m => m.no).join(), Array.from({ length: 19 }, (_, i) => i + 1).join());
+  eq('全員にキッズ・おとなの説明がある', MONSTERS.every(m => m.kids && m.adult && m.kids !== m.adult), true);
+  eq('旧名が残っていない', ['ゴチサマ', 'ニョーウイング', 'ダジャレっクス', 'ヨッパライオン', 'ムチャブリ"', 'クライング'].filter(o => JSON.stringify(MONSTERS).includes(o)), []);
   eq('「チロモン」が文言に無い', JSON.stringify(MONSTERS).includes('チロモン'), false);
+  // どの出目でも、召喚されるモンスターは表の中にいる
+  let all = true; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) for (const r of [0, 0.5, 0.99]) if (!MONSTERS.includes(summon(yaku([a, b, c]), r).monster)) all = false;
+  eq('216通りの出目すべてで表のモンスターを召喚', all, true);
+}
+// キッズ／おとなモード：名前は共通、説明文だけ切り替わる
+eq('モード切替で説明文が変わる', [describe('shigoro', 'kids'), describe('shigoro', 'adult')], ['連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);
+eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adult')], ['kids', 'kids', 'adult']);
+{
+  const reg = ['shigoro'];
+  const k = zukanDetail(reg, 'shigoro', 'kids'), a = zukanDetail(reg, 'shigoro', 'adult');
+  eq('図鑑の詳細：モードで説明だけ切り替わる', [k.name, a.name, k.text, a.text], ['ジマンダー', 'ジマンダー', '連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);
+}
+// 図鑑：登録・未登録
+{
+  let reg = [];
+  eq('最初は0/19', zukanCount(reg), { have: 0, total: 19 });
+  eq('未登録は「？？？」で役だけ見える', zukanList(reg)[6], { no: 7, key: 'shigoro', yaku: 'シゴロ（4・5・6）', registered: false, name: '？？？' });
+  let r = zukanRegister(reg, 'shigoro'); reg = r.reg;
+  eq('初登場で登録（isNew）', [r.isNew, zukanCount(reg).have, zukanList(reg)[6].name, zukanList(reg)[6].registered], [true, 1, 'ジマンダー', true]);
+  r = zukanRegister(reg, 'shigoro');
+  eq('2回目は新規ではない', [r.isNew, zukanCount(r.reg).have], [false, 1]);
+  reg = zukanRegister(reg, 'pinzoro').reg;
+  eq('図鑑順に並ぶ', reg, ['pinzoro', 'shigoro']);
+  eq('未登録の詳細は「まだ出会っていない」', [zukanDetail(reg, 'hifumi', 'kids').registered, zukanDetail(reg, 'hifumi', 'kids').name, zukanDetail(reg, 'hifumi', 'adult').text.startsWith('まだ出会っていない')], [false, '？？？', true]);
+  eq('壊れた保存値（知らない key・重複）は無視', zukanCount(['shigoro', 'shigoro', 'zzz']).have, 1);
+  eq('知らない key は登録しない', zukanRegister([], 'zzz').isNew, false);
 }
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
