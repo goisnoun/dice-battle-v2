@@ -17,6 +17,8 @@
 
   const VISION = {
     PROC_WIDTH: 720,        // 解析する画像の横幅(px)
+    DICE: 3,                // サイコロの数（チンチロは必ず3個。analyze(img, { count }) で変えられる）
+    EDGE_PAD: 0.15,         // 面が画像のふちからこれ（面の大きさ比）より外へはみ出していたら、切れているかもしれないので決めない
     DARK_RATIO: 0.75,       // 周囲の平均の何倍より暗ければ「目の候補」か
     MIN_RADIUS_RATIO: 0.0035, // 目の最小半径（画像の横幅比）
     MAX_RADIUS_RATIO: 0.11,   // 目の最大半径（画像の横幅比）
@@ -131,7 +133,9 @@
   }
 
   // 見つけた場所を元の解像度で測り直す（どの倍率で見つけても同じ大きさになるように）
-  function refine(img, G, seed, visited, stamp) {
+  // dark: くっついた目の切り離し用のやり直し。しきい値を暗い側に寄せ（目と目のすき間＝くびれは、目の中心より明るい）、
+  // 周りの明るさの検査も、隣の目がかかる分（大きめの目の6や、傾いた面）だけ甘くする
+  function refine(img, G, seed, visited, stamp, dark) {
     const { w, h, v } = G, d = img.data;
     const ringAt = (cx, cy, C, k) => { // 楕円のk倍の周上16点
       const l11 = Math.sqrt(4 * C[0]), l21 = 4 * C[1] / l11, l22 = Math.sqrt(Math.max(1e-6, 4 * C[2] - l21 * l21));
@@ -161,7 +165,7 @@
     }
     ins /= Math.max(1, cnt);
     if (ins > ringV0 * 0.8) return null;
-    const T = (Math.min(ins, sv + 0.5 * (ins - sv) + 6) + ringV0) / 2;
+    const T = dark ? sv + 0.38 * (ringV0 - sv) : (Math.min(ins, sv + 0.5 * (ins - sv) + 6) + ringV0) / 2;
     const lim = Math.max(5, axes(seed.C).major * 1.9), maxN = Math.PI * Math.pow(seed.r * 1.9, 2) + 30;
     const stack = [si]; visited[si] = stamp;
     let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, R = 0, Gs = 0, B = 0;
@@ -185,7 +189,7 @@
     if (inside > ringV * VISION.MAX_INSIDE) return null;
     const cut = inside + 0.55 * (ringV - inside);
     let ok = 0; for (const t of rv) if (t > cut) ok++;
-    if (ok < VISION.RING_OK) return null;
+    if (ok < VISION.RING_OK - (dark ? 5 : 0)) return null;
     // 赤いかどうか：周り（白い面）を基準に白バランスを取って比べる
     const rR = median(ring.map(i => d[i * 4])) || 1, rG = ringV || 1, rB = median(ring.map(i => d[i * 4 + 2])) || 1;
     const red = R / n / rR - (Gs / n / rG + B / n / rB) / 2;
@@ -203,7 +207,8 @@
     }
     const visited = new Int32Array(img.width * img.height), blobs = [];
     seeds.forEach((s, k) => {
-      const b = refine(img, G, s, visited, k + 1);
+      let b = refine(img, G, s, visited, k + 1);
+      if (!b) b = refine(img, G, s, visited, seeds.length + k + 1, true); // くっついて見える目は、暗い側のしきい値で切り離してみる
       if (!b || b.r < img.width * VISION.MIN_RADIUS_RATIO || b.r > img.width * VISION.MAX_RADIUS_RATIO) return;
       for (let i = 0; i < blobs.length; i++) {
         const o = blobs[i], dd = Math.hypot(o.x - b.x, o.y - b.y);
@@ -266,13 +271,17 @@
   }
 
   // 面の地の色がそろっているか（サイコロ同士の継ぎ目をまたぐ誤った組を見分ける）
-  function faceNoise(G, F, pips, s) {
+  // local: 地の明るさを、面全体の中央値ではなく、いちばん近い目の周りの明るさと比べる（影の境目にかかった面でも、
+  // 明るい側・暗い側それぞれで地がそろっていればよい。2個の継ぎ目＝机の色は、どちらの目の周りとも違うので見分けられる）
+  function faceNoise(G, F, pips, s, skip, local) {
     const vals = [], clear = 1 / s + 0.3;
+    const near = (u, v) => pips.reduce((a, b) => (Math.hypot(b.u - u, b.v - v) < Math.hypot(a.u - u, a.v - v) ? b : a));
     for (let u = -1.3; u <= 1.31; u += 0.2) for (let v = -1.3; v <= 1.31; v += 0.2) {
       if (pips.some(p => Math.hypot(p.u - u, p.v - v) < clear)) continue;
       const [x, y] = toImg(F, u, v), xi = Math.round(x), yi = Math.round(y);
+      if (skip && skip(x, y)) continue;
       if (xi < 0 || yi < 0 || xi >= G.w || yi >= G.h) { vals.push(0); continue; }
-      vals.push(G.v[yi * G.w + xi]);
+      vals.push(local ? G.v[yi * G.w + xi] / Math.max(1, near(u, v).p.ringV) * 200 : G.v[yi * G.w + xi]);
     }
     if (!vals.length) return 0;
     const m = median(vals); let bad = 0;
@@ -282,10 +291,11 @@
 
   // 面の中に、どの目でも説明できない「目と同じくらい暗いかたまり」があるか（つぶれて丸に見えなかった目・見落とした目）
   // 目の内側と周りの明るさの中間よりも暗い所の面積が、目1個の35%を超えたら不採用
-  function darkMass(G, F, m, s, r0, band, skip) { // band: [内側, 外側]（格子単位の四角の帯）。skip(x, y): 数えない所
+  function darkMass(G, F, m, s, r0, band, skip, local) { // band: [内側, 外側]（格子単位の四角の帯）。skip(x, y): 数えない所。local: いちばん近い目を基準にする
     band = band || [0, 1.5];
     const pips = m.map(t => t.p), inside = median(pips.map(p => p.inside)), ring = median(pips.map(p => p.ringV));
-    const thr = inside + 0.4 * (ring - inside), clear = 1 / s + 0.22, step = 0.08;
+    const thr0 = inside + 0.4 * (ring - inside), clear = 1 / s + 0.22, step = 0.08;
+    const thrAt = (u, v) => { if (!local) return thr0; const t = m.reduce((a, b) => (Math.hypot(b.u - u, b.v - v) < Math.hypot(a.u - u, a.v - v) ? b : a)).p; return t.inside + 0.4 * (t.ringV - t.inside); };
     const cell = Math.abs(F.e1[0] * F.e2[1] - F.e1[1] * F.e2[0]) * step * step;
     let dark = 0;
     for (let u = -band[1]; u <= band[1]; u += step) for (let v = -band[1]; v <= band[1]; v += step) {
@@ -293,12 +303,13 @@
       if (m.some(t => Math.hypot(t.u - u, t.v - v) < clear)) continue;
       const [x, y] = toImg(F, u, v), xi = Math.round(x), yi = Math.round(y);
       if (xi < 0 || yi < 0 || xi >= G.w || yi >= G.h || (skip && skip(x, y))) continue;
-      if (G.v[yi * G.w + xi] < thr) dark += cell;
+      if (G.v[yi * G.w + xi] < thrAt(u, v)) dark += cell;
     }
     return dark / (Math.PI * r0 * r0);
   }
 
-  function patternCandidates(blobs, G, loose) {
+  // others: この面に入れない目（3個に分けるときの、ほかのサイコロの目）。暗いかたまり・地のムラの検査では、その周りを数えない
+  function patternCandidates(blobs, G, loose, others) {
     const best = new Map();
     for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
       const a = blobs[i], b = blobs[j], ratio = a.r / b.r;
@@ -311,7 +322,7 @@
       const M = meanCov(near.length ? near : [a, b]).map(c => c * 4 * r0 * r0);
       let { s, F } = frameFromDiagonal(a, b, M);
       if (s < VISION.SPACING[0] || s > VISION.SPACING[1]) continue;
-      const cand = match(blobs, G, F, s, r0, loose);
+      const cand = match(blobs, G, F, s, r0, loose, others);
       if (!cand) continue;
       const id = cand.pips.map(p => p.id).sort((x, y) => x - y).join(',');
       const old = best.get(id);
@@ -320,7 +331,7 @@
     return Array.from(best.values());
   }
 
-  function match(blobs, G, F0, s, r0, loose) {
+  function match(blobs, G, F0, s, r0, loose, others) {
     const SNAP = loose ? VISION.TAP_SNAP_TOL : VISION.SNAP_TOL, RESID = loose ? VISION.TAP_MAX_RESIDUAL : VISION.MAX_RESIDUAL;
     const collect = (F, tol) => {
       const m = [], seen = new Set();
@@ -353,8 +364,11 @@
     if (resid > RESID) return null;
     const pips = m.map(t => t.p), K = meanCov(pips);
     for (const p of pips) if (shapeDiff(p.C, K) > 1.5) return null;
-    if (darkMass(G, F, m, s, r0) > 0.35) return null;
-    const noise = faceNoise(G, F, m, s);
+    const own = new Set(m.map(t => t.p));
+    const skip = others && others.length ? (x, y) => others.some(p => !own.has(p) && Math.hypot(p.x - x, p.y - y) < 1.7 * p.r) : null;
+    const local = !!others;                                  // 3個に分け直すときだけ：影の境目にかかった面も認める
+    if (darkMass(G, F, m, s, r0, null, skip, local) > 0.35) return null;
+    const noise = faceNoise(G, F, m, s, skip, local);
     if (noise > (loose ? VISION.TAP_NOISE : 0.22)) return null;
     const rs = pips.map(p => p.r), spread = Math.max(...rs) / Math.min(...rs) - 1;
     const reds = pips.filter(p => p.red).length;
@@ -501,15 +515,18 @@
     const [u, v] = toFace(f.F, h.x, h.y);
     return f.value === 1 ? Math.hypot(u, v) <= VISION.HALF : Math.abs(u) <= VISION.HALF && Math.abs(v) <= VISION.HALF;
   }
-  // タップ1つにつき、そのタップを含み、ほかのタップを含まない面を1つ選ぶ（面どうしは重ならない）
+  // タップ1つにつき、そのタップを含み、ほかのタップを含まない面を1つ選ぶ（面どうしは重ならない。タップは3つまで）
   function chooseWithHints(cands, H) {
-    const E = H.map((h, i) => cands.filter(f => containsHint(f, h) && !H.some((o, j) => j !== i && containsHint(f, o))));
+    const E = H.map((h, i) => cands.filter(f => containsHint(f, h) && !H.some((o, j) => j !== i && containsHint(f, o)))
+      .sort((a, b) => worth(b) - worth(a)).slice(0, 10));
     const combos = [];
-    if (H.length === 1) for (const a of E[0]) combos.push([a]);
-    else for (const a of E[0].concat([null])) for (const b of E[1].concat([null])) {
-      if (a && b && overlap(a, b)) continue;
-      if (a || b) combos.push([a, b]);
-    }
+    (function rec(i, cur) {
+      if (i === H.length) { if (cur.some(Boolean)) combos.push(cur.slice()); return; }
+      for (const f of E[i].concat([null])) {
+        if (f && cur.some(g => g && overlap(g, f))) continue;
+        cur.push(f); rec(i + 1, cur); cur.pop();
+      }
+    })(0, []);
     if (!combos.length) return H.map(() => null);
     const total = c => c.reduce((s, f) => s + (f ? worth(f) : 0), 0);
     combos.sort((x, y) => total(y) - total(x));
@@ -520,7 +537,8 @@
 
   function analyze(img, opts) {
     const found = findPips(img), G = found.G, all = found.blobs;
-    const H = ((opts && opts.hints) || []).slice(-2).map(h => hintScope(all, h));
+    const N = (opts && opts.count) || VISION.DICE;
+    const H = ((opts && opts.hints) || []).slice(-N).map(h => hintScope(all, h));
     // タップが2つあるときは、その周辺の目だけを使う（範囲外の目は無視）
     const blobs = H.length >= 2 ? all.filter(p => H.some(h => Math.hypot(p.x - h.x, p.y - h.y) < h.R)) : all;
     const pats = patternCandidates(blobs, G, H.length > 0);
@@ -535,8 +553,10 @@
     const cands = pats.filter(inRange).concat(oneCandidates(blobs, G, ref, pats));
     // 上面らしい面の側面エリアにある、明らかにつぶれた面は先に外す（側面が上面に競り勝たないように）
     // 真横に近い角度では形で区別できないので、明るさも使う（側面は上面より暗く写る）
+    // ただし、どちらもほぼ丸く（上から）写っていて形も同じなら、暗い方は側面ではなく影の中の上面（上から撮ると、上面が丸く写るほど側面は細くつぶれる）
+    const sameTop = (t, f) => f.aspect > 0.78 && t.aspect > 0.78 && shapeDiff(t.K, f.K) < 1.15;
     const tops = cands.filter(f => !cands.some(t => t !== f && t.q > 0.5 && inSideArea(t, f.center[0], f.center[1]) &&
-      ((t.aspect > 1.25 * f.aspect && shapeDiff(t.K, f.K) > 1.25) || (t.light > 1.18 * f.light && t.center[1] < f.center[1]))));
+      ((t.aspect > 1.25 * f.aspect && shapeDiff(t.K, f.K) > 1.25) || (t.light > 1.18 * f.light && t.center[1] < f.center[1] && !sameTop(t, f)))));
     let faces, lost = [];
     if (!H.length) faces = dropSides(choose(tops));
     else {
@@ -552,7 +572,7 @@
     // 格子の間隔 ÷ 目の半径 は、同じ種類のサイコロなら大きさによらず同じ。大きく食い違う面は、
     // 「6の一列を3と読む」「4の一辺を2と読む」などの取り違え（間隔が約0.7倍になる）の疑いがあるので決めない
     const spaced = faces.filter(f => f.value >= 2);
-    const oddSpacing = spaced.length === 2 && Math.max(spaced[0].s, spaced[1].s) / Math.min(spaced[0].s, spaced[1].s) > 1.2
+    const oddSpacing = spaced.length >= 2 && Math.max(...spaced.map(f => f.s)) / Math.min(...spaced.map(f => f.s)) > 1.2
       ? [spaced.reduce((a, b) => (Math.abs(Math.log(b.s / 2.95)) > Math.abs(Math.log(a.s / 2.95)) ? b : a))] : [];
     faces = faces.filter(f => !oddSpacing.includes(f));
     // 黒い1（外国製）は、ほかのサイコロが接していないときだけ。接していると、隠れて見えない目があるかもしれない
@@ -560,6 +580,10 @@
     const hidden = faces.filter(f => blackOne(f) && faces.some(t => t !== f &&
       dist({ x: t.center[0], y: t.center[1] }, f) < 1.35 * VISION.HALF * (f.unit + t.unit)));
     faces = faces.filter(f => !hidden.includes(f));
+    // 画像のふちで切れている面：見えていない目があるかもしれないので決めない（「？」にして、安定昇格もしない）
+    const cut = faces.filter(f => { const pad = VISION.EDGE_PAD * 2 * VISION.HALF * f.unit;
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(c => { const [x, y] = toImg(f.F, c[0] * VISION.HALF, c[1] * VISION.HALF); return x < -pad || y < -pad || x > img.width + pad || y > img.height + pad; }); });
+    faces = faces.filter(f => !cut.includes(f));
     const used = new Set(); faces.forEach(f => f.pips.forEach(p => used.add(p)));
     const lead = faces.length ? faces.reduce((a, b) => (worth(b) > worth(a) ? b : a)) : null;
     // 余った目の大きさ・形・濃さの基準は、黒い目の面だけから取る。赤い1の目は大きさ（黒の約3倍）も形（くぼみの陰で
@@ -615,10 +639,10 @@
     const unknown = cluster(left).filter(g => {
       if (!lead) return g.length >= 2;
       // 2個とも読めているときの、どの面からも離れたぽつんと1点はゴミ（面のすぐ近くの1点は、読み違いの疑いがあるので残す）
-      if (g.length === 1 && faces.length >= 2 && faces.every(f => { const [u, v] = toFace(f.F, g[0].x, g[0].y); return Math.max(Math.abs(u), Math.abs(v)) > 3.5; })) return false;
+      if (g.length === 1 && faces.length >= N && faces.every(f => { const [u, v] = toFace(f.F, g[0].x, g[0].y); return Math.max(Math.abs(u), Math.abs(v)) > 3.5; })) return false;
       const K = meanCov(g), side = t => shapeDiff(t.K, K) > 1.12 && g.filter(p => inSideArea(t, p.x, p.y)).length >= 0.6 * g.length;
       return !faces.some(side);
-    }).concat(cluster(dim).filter(g => g.length >= 2), hidden.map(f => f.pips), oddSpacing.map(f => f.pips));
+    }).concat(cluster(dim).filter(g => g.length >= 2), hidden.map(f => f.pips), oddSpacing.map(f => f.pips), cut.map(f => f.pips));
     { // 同じ目が2つのグループに入らないように
       const seen = new Set();
       for (let i = 0; i < unknown.length; i++) { unknown[i] = unknown[i].filter(p => !seen.has(p) && seen.add(p)); }
@@ -630,18 +654,43 @@
       const g = blobs.filter(p => Math.hypot(p.x - h.x, p.y - h.y) < 0.55 * (h.R || 60) && !faces.some(f => f.pips.includes(p)) && !unknown.some(u => u.includes(p)));
       unknown.push(g.length ? g : [{ x: h.x, y: h.y, r: Math.max(12, h.r), empty: true }]);
     }
+    // ---- サイコロは必ず N 個（チンチロは3個）という前提で、「？」の目を分け直す ----
+    const edgeOf = g => { const pad = 6 * median(g.map(p => (p.red ? p.r / 2.6 : p.r))); // サイコロ半分ほど（目の半径の約6倍）以内にふちがあれば、切れた目があるかもしれない
+      return g.some(p => p.x - pad < 0 || p.y - pad < 0 || p.x + pad > img.width || p.y + pad > img.height) || cut.some(f => f.pips.includes(g[0])); };
+    let split = [];
+    if (N && unknown.length && faces.length < N && !lost.length) {
+      const inner = unknown.filter(g => !g.some(p => p.empty) && !edgeOf(g)), pool = [].concat(...inner);
+      if (inner.length === unknown.length && pool.length) {
+        split = splitPool(pool, N - faces.length, faces, blobs, G);
+        if (split) { faces = faces.concat(split); unknown.length = 0; } else split = [];
+      }
+    }
+    // まだ「？」がある：緑と「？」を合わせても N 個に足りないなら、どれかの「？」に2個以上が入っている（か、1個がまるごと見えていない）。
+    // 位置だけでは分けない（1個の中の目どうし＝2の目は半径の約8倍離れ、くっついた2個の目どうしの方が近いこともあるため）。
+    // 目が2つ以上ある「？」は「まとまり」として安定昇格させない（くっついた2個を1個と数えない）
+    const groups = unknown.map(g => ({ g, multi: false }));
+    if (N && unknown.length && faces.length + unknown.length < N) groups.forEach(e => { if (e.g.length >= 2) e.multi = true; });
     const claimed = new Set(); faces.forEach(f => f.pips.forEach(p => claimed.add(p)));
-    unknown.forEach(g => g.forEach(p => claimed.add(p)));
+    groups.forEach(e => e.g.forEach(p => claimed.add(p)));
+    // 「？」のすぐそばに、そのグループの目と大きさも形（つぶれ方）も同じなのに数えなかった目がある：同じ面の目を取りこぼしている疑い
+    // （大きく傾いた面の片側の列だけが「？」になる、など）。数が足りないかもしれないので安定昇格しない
+    const partialOf = g => {
+      const real = g.filter(p => !p.empty); if (!real.length) return false;
+      const K = meanCov(real), r = median(real.map(p => p.r)), cx = real.reduce((a, p) => a + p.x, 0) / real.length, cy = real.reduce((a, p) => a + p.y, 0) / real.length;
+      return all.some(p => !claimed.has(p) && !p.red && Math.hypot(p.x - cx, p.y - cy) < 7 * r && p.r > 0.8 * r && p.r < 1.25 * r && shapeDiff(p.C, K.map(c => c * p.r * p.r)) < 1.15);
+    };
     return {
       width: img.width, height: img.height,
       dice: faces.map(f => ({
-        value: f.value, score: f.q, spacing: f.s, center: f.center, size: 2 * VISION.HALF * f.unit, pips: f.pips,
+        value: f.value, score: f.q, spacing: f.s, center: f.center, size: 2 * VISION.HALF * f.unit, pips: f.pips, split: split.includes(f) || undefined,
         quad: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(c => toImg(f.F, c[0] * VISION.HALF, c[1] * VISION.HALF))
       })).sort((a, b) => a.value - b.value),
-      unknown: unknown.map(g => {
+      unknown: groups.map(({ g, multi }) => {
         const pad = 2.5 * median(g.map(p => p.r));
         const x0 = Math.min(...g.map(p => p.x)) - pad, y0 = Math.min(...g.map(p => p.y)) - pad;
-        return { pips: g.filter(p => !p.empty), box: [x0, y0, Math.max(...g.map(p => p.x)) + pad - x0, Math.max(...g.map(p => p.y)) + pad - y0] };
+        // multi: 2個以上が入っているはずのまとまり / edge: 画像のふちで切れているかもしれない（どちらも安定昇格しない）
+        return { pips: g.filter(p => !p.empty), box: [x0, y0, Math.max(...g.map(p => p.x)) + pad - x0, Math.max(...g.map(p => p.y)) + pad - y0],
+          multi: multi || undefined, edge: edgeOf(g) || undefined, partial: partialOf(g) || undefined };
       }),
       ignored: all.filter(p => !claimed.has(p)),
       hints: H.map(h => ({ x: h.x, y: h.y, R: h.R })),
@@ -649,6 +698,42 @@
     };
   }
   function redOne(f) { return f.value === 1 && f.pips[0].red; }
+
+  // 「？」の目（pool）を、ちょうど need 個の面に分ける。どの目もちょうど1つの面に入り（目の総数＝面の目の合計）、
+  // どの面も6パターンのどれかに合う分け方だけを認める。ほかのサイコロの目は、その面の検査（暗いかたまり・地のムラ）では数えない。
+  // 合う分け方が無い、または目の組み合わせが違う分け方が2つ以上ある（どちらとも読める）ときは null（「？」のまま）
+  function splitPool(pool, need, faces, blobs, G) {
+    if (pool.length < need || pool.length > 6 * need) return null;
+    const blacks = pool.filter(p => !p.red), rb = blacks.length ? median(blacks.map(p => p.r)) : 0;
+    const sRef = faces.filter(f => f.value >= 2).map(f => f.s);
+    let cands = patternCandidates(pool, G, true, blobs).filter(c => c.pips.every(p => pool.includes(p)));
+    // 赤い1：黒い目よりずっと大きい赤い丸（黒い目が無ければ赤い丸そのもの）
+    for (const p of pool) if (p.red && (!rb || p.r > 1.6 * rb)) {
+      const l11 = Math.sqrt(4 * p.C[0]), l21 = 4 * p.C[1] / l11, l22 = Math.sqrt(Math.max(1e-6, 4 * p.C[2] - l21 * l21)), g = 2.9 / VISION.HALF;
+      cands.push(makeFace(1, [p], { o: [p.x, p.y], e1: [l11 * g, l21 * g], e2: [0, l22 * g] }, 0.7, p.C.map(c => c / (p.r * p.r)), p.r, g));
+    }
+    // すでに決まった面と重なるもの、格子の間隔が決まった面と大きく違うものは使わない
+    const sMed = sRef.length ? median(sRef) : 0;
+    cands = cands.filter(c => !faces.some(f => overlap(f, c)) && (c.value < 2 || !sMed || Math.max(c.s / sMed, sMed / c.s) < 1.2));
+    cands.sort((a, b) => worth(b) - worth(a)); cands = cands.slice(0, 40);
+    const sols = [];
+    (function rec(start, cur, used) {
+      if (sols.length > 50) return;
+      if (cur.length === need) { if (used.size === pool.length) sols.push(cur.slice()); return; }
+      for (let i = start; i < cands.length; i++) {
+        const c = cands[i];
+        if (c.pips.some(p => used.has(p)) || cur.some(f => overlap(f, c))) continue;
+        c.pips.forEach(p => used.add(p)); cur.push(c);
+        rec(i + 1, cur, used);
+        cur.pop(); c.pips.forEach(p => used.delete(p));
+      }
+    })(0, [], new Set());
+    if (!sols.length) return null;
+    const vkey = s => s.map(f => f.value).sort().join();
+    if (sols.some(s => vkey(s) !== vkey(sols[0]))) return null;     // 別の目の組み合わせとも読める
+    return sols.reduce((a, b) => (b.reduce((x, f) => x + f.q, 0) > a.reduce((x, f) => x + f.q, 0) ? b : a));
+  }
+
   function dist(p, f) { return Math.hypot(p.x - f.center[0], p.y - f.center[1]); }
 
   // 近い目をまとめる。赤い丸は黒い目と同じグループにしない（大きな赤1個＝1の種。大きな半径で黒い目を巻き込まない）
@@ -713,7 +798,7 @@
       const o = this.o, next = [], promoted = [];
       for (const g of reading.unknown) {
         const n = g.pips.length;
-        if (n < 1 || n > 6) continue;
+        if (n < 1 || n > 6 || g.multi || g.edge || g.partial) continue; // 2個以上のまとまり・ふちで切れた・目を取りこぼしている疑いのものは昇格しない
         const rs = g.pips.map(p => p.r);
         if (Math.max(...rs) / Math.min(...rs) > o.SIZE_SPREAD) continue;
         if (n >= 2) {

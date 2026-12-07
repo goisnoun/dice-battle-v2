@@ -19,11 +19,15 @@
     wood: (x, y, R) => { const t = Math.sin(y * 3.1 + Math.sin(x * 0.35) * 2.2) * 0.5 + Math.sin(y * 11 + x * 0.4) * 0.25; return [172 + 26 * t, 124 + 22 * t, 78 + 16 * t]; }
   };
 
-  // dice: [{x,y,half,rot,top,flip}]  ground z=0
+  const BOWL = { white: [226, 224, 218], black: [44, 34, 32], red: [150, 34, 36] }; // お椀の内側の色
+
+  // dice: [{x,y,half,rot,top,flip, tilt,tiltDir,z}]  ground z=0
+  //   tilt: 傾き(rad)。上面が tiltDir（世界の向き, rad）の方へ傾く。z: 中心の高さ（省略時は辺で床に立つ高さ）
+  // bowl: {R, floor, rim, color, outside}  お椀（球の内側。床は z=0 の平面、ふちの高さ rim）。壁は光をさえぎって影を落とす
   function render(o) {
     const R = rng(o.seed || 1), W = o.w || 720, H = o.h || 540, SS = o.ss || 2;
     const el = (o.el === undefined ? 80 : o.el) * Math.PI / 180, az = (o.az || 0) * Math.PI / 180, dist = o.dist || 16, f = (o.focal || 1.25) * W;
-    const tgt = [0, 0, 0.7];
+    const tgt = o.target || [0, 0, 0.7]; // カメラが向く点（手持ちでは、人はサイコロの方へ向ける）
     const eye = [tgt[0] + dist * Math.cos(el) * Math.sin(az), tgt[1] - dist * Math.cos(el) * Math.cos(az), tgt[2] + dist * Math.sin(el)];
     const norm = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -33,19 +37,28 @@
     const spacing = o.spacing || 0.52, pr = o.pipR || 0.18, oneR = o.oneR || 0.36, oneRed = o.oneRed !== false;
     const body = o.body || [236, 234, 228];
     const dice = o.dice.map(d => {
-      const h = d.half || 1, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0), t = d.top, side = [1, 2, 3, 4, 5, 6].filter(v => v !== t && v !== 7 - t);
+      const h = d.half || 1, c = Math.cos(d.rot || 0), s = Math.sin(d.rot || 0), t = d.top, tl = d.tilt || 0, td = d.tiltDir || 0;
+      // 向き：まず回転(rot)、次に tiltDir の方へ tilt だけ倒す（ロドリゲスの回転）
+      const k = [-Math.sin(td), Math.cos(td), 0], ct = Math.cos(tl), st = Math.sin(tl);
+      const turn = v => { const kv = k[0] * v[0] + k[1] * v[1] + k[2] * v[2], kx = [k[1] * v[2] - k[2] * v[1], k[2] * v[0] - k[0] * v[2], k[0] * v[1] - k[1] * v[0]];
+        return [0, 1, 2].map(i => v[i] * ct + kx[i] * st + k[i] * kv * (1 - ct)); };
+      const ex = turn([c, s, 0]), ey = turn([-s, c, 0]), ez = turn([0, 0, 1]);
+      const cz = d.z !== undefined ? d.z : h * (Math.abs(Math.cos(tl)) + Math.abs(Math.sin(tl)));
+      const side = [1, 2, 3, 4, 5, 6].filter(v => v !== t && v !== 7 - t);
       const sx = side[(d.flip || 0) % 4], sy = side.find(v => v !== sx && v !== 7 - sx);
       // pipJitter: 目の位置の不ぞろい（実物の彫りのずれ・レンズのゆがみの代わり）。面の半分=1 に対する最大ずれ
       const jit = o.pipJitter ? Array.from({ length: 64 }, () => (R() * 2 - 1) * o.pipJitter) : null;
-      return { x: d.x, y: d.y, h, c, s, rr: 0.16 * h, jit, faces: { zp: t, zm: 7 - t, xp: sx, xm: 7 - sx, yp: sy, ym: 7 - sy } };
+      return { x: d.x, y: d.y, z: cz, h, ex, ey, ez, rr: 0.16 * h, jit, faces: { zp: t, zm: 7 - t, xp: sx, xm: 7 - sx, yp: sy, ym: 7 - sy } };
     });
+    const local = (d, p) => { const X = p[0] - d.x, Y = p[1] - d.y, Z = p[2] - d.z;
+      return [X * d.ex[0] + Y * d.ex[1] + Z * d.ex[2], X * d.ey[0] + Y * d.ey[1] + Z * d.ey[2], X * d.ez[0] + Y * d.ez[1] + Z * d.ez[2]]; };
     const sdf = (d, p) => {
-      const X = p[0] - d.x, Y = p[1] - d.y, lx = d.c * X + d.s * Y, ly = -d.s * X + d.c * Y, lz = p[2] - d.h, k = d.h - d.rr;
+      const [lx, ly, lz] = local(d, p), k = d.h - d.rr;
       const qx = Math.abs(lx) - k, qy = Math.abs(ly) - k, qz = Math.abs(lz) - k;
       return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - d.rr;
     };
     function trace(d, ro, rd, maxT) {
-      const cx = d.x - ro[0], cy = d.y - ro[1], cz = d.h - ro[2], b = cx * rd[0] + cy * rd[1] + cz * rd[2], rad = d.h * 1.75;
+      const cx = d.x - ro[0], cy = d.y - ro[1], cz = d.z - ro[2], b = cx * rd[0] + cy * rd[1] + cz * rd[2], rad = d.h * 1.75;
       const q = cx * cx + cy * cy + cz * cz - b * b;
       if (q > rad * rad) return -1;
       let t = Math.max(0.001, b - rad); const end = Math.min(maxT, b + rad);
@@ -57,7 +70,7 @@
       return -1;
     }
     function surface(d, p) { // 色と法線
-      const X = p[0] - d.x, Y = p[1] - d.y, lx = (d.c * X + d.s * Y) / d.h, ly = (-d.s * X + d.c * Y) / d.h, lz = (p[2] - d.h) / d.h;
+      const L0 = local(d, p), lx = L0[0] / d.h, ly = L0[1] / d.h, lz = L0[2] / d.h;
       const a = [Math.abs(lx), Math.abs(ly), Math.abs(lz)];
       let face, u, v;
       if (a[2] >= a[0] && a[2] >= a[1]) { face = lz > 0 ? d.faces.zp : d.faces.zm; u = lx; v = ly; }
@@ -71,6 +84,31 @@
       return { col, n };
     }
     const acc = new Float32Array(W * H * 3), bg = BG[o.bg || 'gray'], soft = o.soft || 0.06;
+    // お椀：中心 (0,0,bc)・半径 bw.R の球の内側で、z=0 の床と z=rim のふちの間
+    const bw = o.bowl ? Object.assign({ R: 10, floor: 6, color: 'white' }, o.bowl) : null;
+    const bc = bw ? Math.sqrt(bw.R * bw.R - bw.floor * bw.floor) : 0, rim = bw ? (bw.rim !== undefined ? bw.rim : bc + 1) : 0;
+    const bcol = bw ? (BOWL[bw.color] || bw.color) : null, bout = bw ? (bw.outside || [120, 60, 40]) : null;
+    const sphere = (ro, rd) => { const oc = [ro[0], ro[1], ro[2] - bc], b = oc[0] * rd[0] + oc[1] * rd[1] + oc[2] * rd[2], cc = oc[0] ** 2 + oc[1] ** 2 + oc[2] ** 2 - bw.R * bw.R, D = b * b - cc;
+      return D < 0 ? null : [-b - Math.sqrt(D), -b + Math.sqrt(D)]; };
+    const at = (ro, rd, t) => [ro[0] + rd[0] * t, ro[1] + rd[1] * t, ro[2] + rd[2] * t];
+    const inBowl = q => q[2] < rim && q[0] ** 2 + q[1] ** 2 + (q[2] - bc) ** 2 < bw.R * bw.R;
+    function bowlHit(ro, rd) {
+      const s = sphere(ro, rd), table = () => { if (rd[2] >= 0) return { col: [90, 90, 90], n: [0, 0, 1], p: null };
+        const t = -ro[2] / rd[2], p = at(ro, rd, t); return { col: bg(p[0], p[1], R), n: [0, 0, 1], p }; };
+      if (!s) return table();
+      const p1 = at(ro, rd, s[0]);
+      if (p1[2] < rim && p1[2] > 0) return { col: bout, n: [p1[0] / bw.R, p1[1] / bw.R, (p1[2] - bc) / bw.R], p: p1 }; // 外側の壁
+      if (p1[2] <= 0) return table();
+      // ふちの上から中へ入った：床（z=0）か、奥の壁の内側
+      if (rd[2] < 0) { const t0 = -ro[2] / rd[2]; if (t0 > s[0] && t0 < s[1]) { const p = at(ro, rd, t0); return { col: bcol, n: [0, 0, 1], p }; } }
+      const p2 = at(ro, rd, s[1]);
+      if (p2[2] < rim) return { col: bcol, n: [-p2[0] / bw.R, -p2[1] / bw.R, -(p2[2] - bc) / bw.R], p: p2 };
+      return table();
+    }
+    function wallBlocks(q, l) { // q から光の方向へ進んで、ふちより下で壁を抜けるなら影
+      const s = sphere(q, l); if (!s) return false;
+      const p2 = at(q, l, s[1]); return p2[2] < rim;
+    }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       let r = 0, g = 0, b = 0;
       for (let k = 0; k < SS * SS; k++) {
@@ -80,6 +118,7 @@
         for (const d of dice) { const t = trace(d, eye, rd, T); if (t > 0 && t < T) { T = t; hit = d; } }
         let col, n, p;
         if (hit) { p = [eye[0] + rd[0] * T, eye[1] + rd[1] * T, eye[2] + rd[2] * T]; const q = surface(hit, p); col = q.col; n = q.n; }
+        else if (bw) { const q = bowlHit(eye, rd); col = q.col; n = q.n; p = q.p; }
         else { if (rd[2] >= 0) { col = [90, 90, 90]; n = [0, 0, 1]; p = null; } else { T = -eye[2] / rd[2]; p = [eye[0] + rd[0] * T, eye[1] + rd[1] * T, 0]; col = bg(p[0], p[1], R); n = [0, 0, 1];
           if (o.spots) for (const s of o.spots) if (Math.hypot(p[0] - s[0], p[1] - s[1]) < s[2]) col = [40, 36, 34]; } }
         let sh = 1;
@@ -87,6 +126,7 @@
           const l = norm([light[0] + (R() - 0.5) * 2 * soft, light[1] + (R() - 0.5) * 2 * soft, light[2]]);
           const q = [p[0] + n[0] * 0.02, p[1] + n[1] * 0.02, p[2] + n[2] * 0.02];
           for (const d of dice) if (trace(d, q, l, 50) > 0) { sh = 0; break; }
+          if (sh && bw && inBowl(q) && wallBlocks(q, l)) sh = 0;
         }
         let L = amb + dif * Math.max(0, n[0] * light[0] + n[1] * light[1] + n[2] * light[2]) / light[2] * sh;
         if (p && o.handShadow && p[0] * 0.8 + p[1] * 0.5 > o.handShadow.at) L *= o.handShadow.k;
@@ -107,7 +147,9 @@
       const d = [x - eye[0], y - eye[1], z - eye[2]], k = f / (d[0] * fw[0] + d[1] * fw[1] + d[2] * fw[2]);
       return { x: (d[0] * right[0] + d[1] * right[1] + d[2] * right[2]) * k + W / 2 - 0.5, y: -(d[0] * up[0] + d[1] * up[1] + d[2] * up[2]) * k + H / 2 - 0.5 };
     };
-    return { data, width: W, height: H, project };
+    // サイコロ i の上面の中心から (du, dv)（面の座標、half=1 で面のふち）だけずれた点の画像座標
+    const topPoint = (i, du, dv) => { const d = dice[i], h = d.h; return project(d.x + d.ez[0] * h + (d.ex[0] * du + d.ey[0] * dv) * h, d.y + d.ez[1] * h + (d.ex[1] * du + d.ey[1] * dv) * h, d.z + d.ez[2] * h + (d.ex[2] * du + d.ey[2] * dv) * h); };
+    return { data, width: W, height: H, project, topPoint };
   }
   function boxBlur(a, W, H, passes) {
     for (let k = 0; k < passes; k++) {

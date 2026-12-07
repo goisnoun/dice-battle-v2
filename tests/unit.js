@@ -3,14 +3,24 @@
 load('rules.js'); load('vision.js');
 let fail = 0, n = 0;
 function eq(name, got, want) { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; print('NG ' + name + ': ' + g + ' != ' + w); } }
-const { calcDamage, formula } = DiceRules;
-eq('通常', calcDamage([3, 5], null).damage, 8);
-eq('初回はリンクなし', calcDamage([3, 5], null).linkMult, 1);
-eq('揃い目', calcDamage([4, 4], [1, 2]).damage, 16);
-eq('リンク', calcDamage([2, 5], [5, 6]).damage, 14);
-eq('揃い目+リンク', calcDamage([6, 6], [6, 1]).damage, 48);
-eq('リンクは目の一致', calcDamage([1, 2], [3, 4]).linkMult, 1);
-eq('内訳', formula(calcDamage([3, 3], [3, 1])), '(3+3) × 揃い目2 × リンク2 = 24');
+const { calcDamage, formula, yaku } = DiceRules;
+const Y = d => yaku(d).id, D = (d, big) => calcDamage(d, big).damage;
+eq('ピンゾロ', [Y([1, 1, 1]), D([1, 1, 1])], ['pinzoro', 15]);
+eq('ゾロ目', [Y([4, 4, 4]), D([4, 4, 4])], ['zorome', 36]);
+eq('シゴロ（順不同）', [Y([6, 4, 5]), D([6, 4, 5])], ['shigoro', 30]);
+eq('ヒフミ（切り上げ）', [Y([3, 1, 2]), D([3, 1, 2])], ['hifumi', 3]);
+eq('目あり：残りが目', [Y([2, 5, 2]), yaku([2, 5, 2]).me, D([2, 5, 2])], ['me', 5, 14]);
+eq('目あり：ペアが大きい', [yaku([6, 6, 1]).me, D([6, 6, 1])], [1, 14]);
+eq('役なし', [Y([1, 3, 6]), D([1, 3, 6])], ['none', 10]);
+eq('1・1・2は目あり', Y([1, 2, 1]), 'me');
+eq('4・5・5はシゴロではない', Y([4, 5, 5]), 'me');
+eq('大きいサイコロ×2：合計に反映', D([3, 2, 6], 0), 6 + 2 + 6 + 2);
+eq('大きいサイコロ×2：役もその目で（2が4になってシゴロ）', [calcDamage([2, 5, 6], 0).yaku.id, D([2, 5, 6], 0)], ['shigoro', 30]);
+eq('大きいサイコロ×2：なし', D([3, 2, 6], -1), 11);
+eq('内訳 シゴロ', formula(calcDamage([4, 5, 6])), 'シゴロ！ 合計15 ×2 ＝ 30ダメージ');
+eq('内訳 目あり', formula(calcDamage([2, 2, 5])), '目あり（5の目）！ 合計9 ＋ 目5 ＝ 14ダメージ');
+eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 合計6 ×0.5 ＝ 3ダメージ（半減）');
+eq('内訳 役なし', formula(calcDamage([1, 3, 6])), '役なし 合計10 ＝ 10ダメージ');
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
 eq('縦長映像→横枠', coverCrop(1080, 1920, 1000, 500), { sx: 0, sy: 690, sw: 1080, sh: 540 });
@@ -48,4 +58,12 @@ st = new Stabilizer();
 const mixed = [pip(100, 100, 6), pip(130, 130, 12)];
 st.apply(U(mixed), 0); st.apply(U(mixed), 300);
 eq('大きさがばらばらなグループは昇格しない', st.apply(U(mixed), 600).unknown.length, 1);
+// 3個前提：2個以上が入っているはずのまとまり（multi）、ふちで切れた（edge）、目を取りこぼしている疑い（partial）は昇格しない
+for (const flag of ['multi', 'edge', 'partial']) {
+  st = new Stabilizer();
+  const F = () => ({ dice: [], unknown: [Object.assign({ pips: three, box: [0, 0, 1, 1] }, { [flag]: true })] });
+  st.apply(F(), 0); st.apply(F(), 300);
+  eq(flag + ' は昇格しない', st.apply(F(), 600).unknown.length, 1);
+}
+eq('数えるのは既定で3個', DiceVision.VISION.DICE, 3);
 print(`単体テスト ${n - fail}/${n} 合格`);

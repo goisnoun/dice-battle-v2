@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>サイコロバトル v2</title>
-<link rel="stylesheet" href="style.css?v=10">
+<title>チンチロモンスター</title>
+<link rel="stylesheet" href="style.css?v=11">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -26,14 +26,15 @@
 <!-- ===== スタート画面 ===== -->
 <section id="screen-start" class="screen">
   <div class="start-box">
-    <h1>🎲 サイコロバトル <small>v2</small></h1>
-    <p class="lead">実物のサイコロ2個を振って、カメラで読み取って戦おう！</p>
+    <h1>🎲 チンチロモンスター</h1>
+    <p class="lead">お椀でサイコロ3個を振って、出た役でモンスターを召喚して戦おう！</p>
     <ul class="rule-mini">
-      <li>HPは2人とも <b>30</b></li>
-      <li>ダメージ ＝ 合計 × 揃い目 × リンク</li>
-      <li>揃い目：2個が同じ目なら <b>×2</b></li>
-      <li>リンク：相手が前のターンに出した目と同じ目があれば <b>×2</b></li>
+      <li>HPは2人とも <b>50</b>。ダメージ ＝ 合計 × 役</li>
+      <li>ピンゾロ（1・1・1）<b>×5</b>　ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
+      <li>目あり（ペア＋1個）：合計 ＋ 残りの目</li>
+      <li>ヒフミ（1・2・3）は <b>×0.5</b>…</li>
     </ul>
+    <label class="switch-row"><input type="checkbox" id="opt-big"> <span>オプション：大きいサイコロ×2<br><small>大きさの違うサイコロがあるとき、いちばん大きいサイコロの目を2倍にする（役もその目で判定）</small></span></label>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
     <button id="btn-howto" class="btn">📖 遊び方・撮影のコツ</button>
     <p class="small">1台のスマホ／タブレットを交代で使う、2人対戦です。</p>
@@ -44,15 +45,15 @@
 <section id="screen-battle" class="screen" hidden>
   <header class="status">
     <div class="fighter" id="f-0">
-      <div class="f-name">🧑 あなた</div>
+      <div class="f-name">🔵 あなた</div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">30</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
-      <div class="f-name">👹 敵</div>
+      <div class="f-name">🔴 相手</div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">30</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
       <div class="pop" hidden></div>
     </div>
   </header>
@@ -63,7 +64,7 @@
     <video id="video" playsinline muted autoplay></video>
     <canvas id="still" hidden></canvas>
     <canvas id="overlay"></canvas>
-    <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（2個まで）</div>
+    <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（3個まで）</div>
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
     <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次のターンで再開します</small></div>
@@ -75,10 +76,11 @@
       <div id="read-main" class="read-main">読み取り中…</div>
       <div id="read-calc" class="read-calc"></div>
       <ul id="read-hints" class="hints" hidden>
-        <li>読めないときは、サイコロ同士を少し放してみて</li>
-        <li>サイコロに影が落ちていないか確認して</li>
-        <li id="hint-tap" hidden><b>サイコロの真ん中あたりをタップしてみて</b>（2個とも）</li>
+        <li>サイコロ全体（3個とも）が画面に入るように映して</li>
+        <li>お椀のふちの影がかからない向きから映して</li>
+        <li id="hint-tap" hidden><b>サイコロの真ん中あたりをタップしてみて</b>（3個とも）</li>
       </ul>
+      <div id="chips" class="chips" hidden></div>
     </div>
     <div class="buttons">
       <button id="btn-ok" class="btn primary big" disabled>✅ 合ってる（攻撃）</button>
@@ -91,7 +93,7 @@
     </div>
   </div>
 
-  <div id="cutin" class="cutin" hidden><div class="cutin-band"><span id="cutin-text"></span></div></div>
+  <div id="cutin" class="cutin" hidden><div class="cutin-band"><span id="cutin-text"></span><small id="cutin-sub"></small></div></div>
 </section>
 
 <!-- ===== 勝敗画面 ===== -->
@@ -110,6 +112,8 @@
     <h2 id="fix-title">目を直す</h2>
     <div class="fix-row"><span>1個目</span><div class="pick" data-slot="0"></div></div>
     <div class="fix-row"><span>2個目</span><div class="pick" data-slot="1"></div></div>
+    <div class="fix-row"><span>3個目</span><div class="pick" data-slot="2"></div></div>
+    <div id="fix-big" class="fix-big" hidden>大きいサイコロ（×2）：<label><input type="radio" name="big" value="-1" checked>なし</label><label><input type="radio" name="big" value="0">1個目</label><label><input type="radio" name="big" value="1">2個目</label><label><input type="radio" name="big" value="2">3個目</label></div>
     <div id="fix-calc" class="read-calc"></div>
     <div class="buttons">
       <button id="fix-ok" class="btn primary" disabled>⚔️ この目で攻撃</button>
@@ -123,6 +127,7 @@
   <div class="sheet">
     <h2>メニュー</h2>
     <button id="menu-howto" class="btn">📖 遊び方・撮影のコツ</button>
+    <label class="switch-row"><input type="checkbox" id="menu-big"> <span>大きいサイコロ×2</span></label>
     <button id="menu-camera" class="btn">📷 カメラを再起動</button>
     <button id="menu-quit" class="btn">🏳️ 対戦をやめてトップへ</button>
     <button id="menu-close" class="btn primary">閉じる</button>
@@ -134,32 +139,38 @@
   <div class="sheet scroll">
     <h2>📖 遊び方</h2>
     <ol>
-      <li>自分のターンになったら、実物のサイコロを <b>2個</b> 振る</li>
-      <li>スマホ／タブレットを手に持って、サイコロを映す</li>
-      <li>うまく読めないときは、映像を<b>タップ</b>（または「📸 読み取る」）すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついた2個を見分けやすくなる（2個まで。「📍 タップを消す」でやり直し）</li>
-      <li>2個とも読めると「⚄5 と ⚂3　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
-      <li>違っていたら <b>「🔄 読み取り直す」</b>（カメラの角度や距離を少し変えて読み直し）。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
+      <li>自分のターンになったら、お椀の中で実物のサイコロを <b>3個</b> 振る（チンチロの作法）</li>
+      <li>スマホ／タブレットを手に持って、お椀の中のサイコロを映す</li>
+      <li>3個とも緑になると「⚄5 と ⚂3 と ⚀1　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
+      <li>オレンジの「？」が残ったら、下に出る <b>目の数のボタン</b>で正しい数をタップすると、その場で決められる（近道）</li>
+      <li>うまく読めないときは、映像を<b>タップ</b>（または「📸 読み取る」）すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついたサイコロを見分けやすくなる（3個まで。「📍 タップを消す」でやり直し）</li>
+      <li>違っていたら <b>「🔄 読み取り直す」</b>。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
       <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
-    <h3>ダメージの計算</h3>
-    <p><b>出目の合計 × 揃い目倍率 × リンク倍率</b></p>
+    <h3>ダメージの計算（出目の合計 × 役）</h3>
     <ul>
-      <li>揃い目倍率：2個が同じ目なら ×2</li>
-      <li>リンク倍率：自分の目のどれかが、相手が直前のターンに出した目のどれかと同じなら ×2（最初のターンは ×1）</li>
+      <li><b>ピンゾロ</b>（1・1・1）：×5　超必殺技！伝説のモンスターがあらわれる</li>
+      <li><b>ゾロ目</b>（3つ同じ目）：×3</li>
+      <li><b>シゴロ</b>（4・5・6）：×2</li>
+      <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
+      <li><b>役なし</b>：×1</li>
+      <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）</li>
+      <li>オプション「大きいサイコロ×2」：いちばん大きいサイコロの目を2倍にして、役もその目で判定</li>
     </ul>
-    <h3>📷 撮影のコツ</h3>
+    <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
-      <li><b>無地の場所</b>で遊ぶ（柄や文字のある所だと読み間違えやすい）</li>
-      <li>サイコロに<b>影が落ちない明るさ</b>で。手やスマホの影にも注意</li>
-      <li>サイコロを<b>大きめに</b>写す（画面の幅の1/5くらいが目安）</li>
-      <li>なるべく<b>真上から</b>。斜めすぎると横の面の目と混ざります</li>
-      <li>くっついていても読めますが、読めないときは少し放してみて</li>
+      <li>お椀の<b>真上から</b>のぞきこむように映す。斜めだと、お椀のふちでサイコロが隠れたり、ふちの影が落ちたりする</li>
+      <li><b>3個とも画面に入れる</b>。サイコロが画面のはしで切れていると、その1個は決めない</li>
+      <li>お椀のふちの<b>影がサイコロにかからない</b>向きから。影の境目にかかったサイコロは読めないことがある</li>
+      <li>サイコロを<b>大きめに</b>写す（1個が画面の幅の1/8以上）。遠いと6の目がくっついて見える</li>
+      <li>壁に寄りかかって傾いたサイコロ、ほかのサイコロに乗り上げたサイコロは読めないことがある。そのときは振り直すか、目の数のボタンで決めて</li>
+      <li>白い面が見えにくい<b>白いお椀より、色の濃いお椀</b>の方が読みやすい</li>
     </ul>
     <h3>画面の見方</h3>
     <ul>
       <li><span class="sw green"></span> 緑：読めた目（枠の数字がそのサイコロの目）</li>
       <li><span class="sw gray"></span> グレー：無視した丸（横の面の目・ゴミなど）</li>
-      <li><span class="sw orange"></span> オレンジの枠と「？」：読めなかった所</li>
+      <li><span class="sw orange"></span> オレンジの枠と「？」：読めなかった所（「？×2」は2個以上がくっついて見えている所）</li>
       <li>点線の緑と「⏱」：並びでは決めきれなかったが、目の数が0.5秒変わらなかったので、その数で決めた目（「合ってますか？」でよく確かめてね）</li>
     </ul>
     <p class="small">カメラが使えないときも「✏️ 目を入力」で遊べます。</p>
@@ -167,8 +178,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=10"></script>
-<script src="vision.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="rules.js?v=11"></script>
+<script src="vision.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

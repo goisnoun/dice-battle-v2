@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const { MAX_HP, calcDamage, formula } = window.DiceRules;
+  const { MAX_HP, DICE, calcDamage, formula, SUMMON } = window.DiceRules;
   const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
@@ -14,7 +14,9 @@
   const TAP_HINT_AFTER = 1500;   // 「？」がこれだけ続いたら「タップしてみて」を出す(ms)
   const vote = new Vote(5, 3);   // 直近5回のうち3回以上同じなら確定
   const stab = new Stabilizer(); // オレンジ「？」でも目の数が0.5秒変わらなければ緑に昇格（フォールバック）
-  const NAMES = ['あなた', '敵'];
+  const NAMES = ['あなた', '相手'];
+  const ICON = ['🔵', '🔴'];
+  const BIG_RATIO = 1.25;        // 「大きいサイコロ×2」：いちばん大きいサイコロが、いちばん小さいもののこれ以上（1辺の長さ）なら2倍にする
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const $ = id => document.getElementById(id);
 
@@ -26,8 +28,10 @@
 
   /* ---------- 状態 ---------- */
   const game = { hp: [MAX_HP, MAX_HP], last: [null, null], turn: 0, turns: 0, busy: false, over: false };
+  const opt = { big: false };   // 設定：大きいサイコロ×2
+  let held = null;            // 目の数チップで決めている途中の読み取り（そのときの読み取りを止めて、「？」に数を入れていく）
   let stable = null;          // 多数決で確定した読み取り
-  let confirmed = null;       // 確認中の読み取り（2個とも緑で確定した瞬間に固定。「合ってますか？」の対象）
+  let confirmed = null;       // 確認中の読み取り（3個とも緑で確定した瞬間に固定。「合ってますか？」の対象）
   let rereads = 0;            // このターンで「読み取り直す」を押した回数
   let latest = null;          // 最新1回の読み取り
   let showDebug = true;
@@ -69,16 +73,15 @@
 
   function beginTurn() {
     // まっさらな状態から読む：前のターンの候補・緑・オレンジ（多数決・安定昇格の追跡）をすべて消してから再開
-    vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0;
+    vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
     resumeReading();
     lockUntil = performance.now() + 1200;
-    const t = game.turn, prev = game.last[1 - t];
+    const t = game.turn;
     const el = $('turn');
     el.classList.toggle('foe', t === 1);
-    el.innerHTML = `${t === 0 ? '🧑' : '👹'} ${NAMES[t]}のターン：サイコロを2個振って映してね<br><small>` +
-      (prev ? `相手の前の目 <b>${prev.map(v => FACE[v] + v).join(' ')}</b> → どれかが出たらリンク×2` : '最初のターンはリンクなし（×1）') + '</small>';
+    el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀でサイコロを${DICE}個振って映してね<br><small>役が出たらモンスター召喚！${opt.big ? '（大きいサイコロ×2 ルール）' : ''}</small>`;
     renderStatus();
     renderRead();
   }
@@ -99,10 +102,10 @@
   function judge(r) { // 攻撃できるか、できないならその理由
     if (!r) return { ok: false, reason: '読み取り中…（サイコロを映してね）', wait: true };
     const n = r.dice.length;
-    if (r.unknown.length) return { ok: false, reason: '読めない目があります（オレンジの「？」）' };
+    if (r.unknown.length) return { ok: false, reason: r.unknown.some(u => u.multi) ? 'くっついて見える所があります（オレンジの「？×2」）' : r.unknown.some(u => u.edge) ? '画面のはしで切れているサイコロがあります' : '読めない目があります（オレンジの「？」）' };
     if (n === 0) return { ok: false, reason: 'サイコロが見つかりません' };
-    if (n === 1) return { ok: false, reason: 'サイコロが1個しか読めていません' };
-    if (n > 2) return { ok: false, reason: `サイコロが${n}個に見えます（2個だけ映してね）` };
+    if (n < DICE) return { ok: false, reason: `サイコロが${n}個しか読めていません（${DICE}個とも映してね）` };
+    if (n > DICE) return { ok: false, reason: `サイコロが${n}個に見えます（${DICE}個だけ映してね）` };
     return { ok: true };
   }
 
@@ -126,19 +129,20 @@
     $('hint-tap').hidden = true;
     if (confirmed) {
       // 確認状態：読み取った目を大きく出して「合ってますか？」
-      const read = confirmed.dice.map(d => d.value), res = calcDamage(read, game.last[1 - game.turn]);
+      const read = confirmed.dice.map(d => d.value), res = calcDamage(read, bigIndex(confirmed.dice));
       const promoted = confirmed.dice.some(d => d.promoted);
       box.classList.remove('bad'); box.classList.add('confirm');
-      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map(d => FACE[d.value] + d.value + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '')).join(' と ')}</span><span class="ask">合ってますか？</span>`;
+      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map((d, i) => FACE[d.value] + d.value + (i === res.big ? '<sup class="big">×2</sup>' : '') + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '') + (d.manual ? '<sup class="pm" title="目の数ボタンで決めた">👆</sup>' : '')).join(' と ')}</span><span class="ask">合ってますか？</span>`;
       calc.innerHTML = '';
-      calc.textContent = formula(res) + (res.same ? '　揃い目！' : '') + (res.linked ? '　リンク！' : '');
+      calc.textContent = formula(res);
       if (promoted) calc.insertAdjacentHTML('beforeend', '<span class="pm-note">　⏱＝目の数で判定（並びは未確認）</span>');
       hints.hidden = true;
       $('btn-ok').disabled = game.busy || game.over;
+      $('chips').hidden = true;
       return;
     }
     // 読み取り中：2個とも緑で確定するまで攻撃できない（「？」や個数違いは理由とヒントを表示）
-    const cur = still ? still.reading : stable;
+    const cur = held ? held.reading : still ? still.reading : stable;
     const j = still && !cur ? { ok: false, reason: '📸 読み取り中…', wait: true } : judge(cur);
     const read = cur ? cur.dice.map(d => d.value) : [];
     const shown = read.map(v => FACE[v] + v).join('　') + (cur && cur.unknown.length ? '　？' : '');
@@ -156,11 +160,55 @@
     const unk = cur && cur.unknown.length > 0;
     $('hint-tap').hidden = !(unk && (still || (unknownSince && performance.now() - unknownSince > TAP_HINT_AFTER)));
     $('btn-ok').disabled = true;
+    renderChips(cur);
+  }
+
+  /* ---------- 目の数チップ（近道） ---------- */
+  // 「？」のグループごとに、数えた目の数（★）と1〜6のボタンを出す。押すとそのときの読み取りを止めて、その「？」をその目に決める。
+  // 3個そろったら、いつもの「合ってますか？」へ（確認は省かない）
+  let chipSrc = null, chipKey = '';
+  function renderChips(cur) {
+    const box = $('chips');
+    const unk = cur && !game.busy && !game.over ? cur.unknown.filter(u => !u.multi) : [];
+    chipSrc = cur;
+    if (!unk.length || (cur.dice.length + cur.unknown.length !== DICE && !held)) { box.hidden = true; box.innerHTML = ''; chipKey = ''; return; }
+    box.hidden = false;
+    // 0.3秒ごとの読み取りのたびに作り直すと、押そうとしたボタンが入れ替わって押せないことがあるので、中身が変わったときだけ作り直す
+    const key = unk.map(u => cur.unknown.indexOf(u) + ':' + u.pips.length).join(',');
+    if (key === chipKey) return;
+    chipKey = key;
+    box.innerHTML = unk.map((u, k) => {
+      const n = u.pips.length;
+      return `<div class="chip-row"><span>？${'①②③'[cur.unknown.indexOf(u)]} の目は</span>` +
+        [1, 2, 3, 4, 5, 6].map(v => `<button data-u="${cur.unknown.indexOf(u)}" data-v="${v}" class="${v === n ? 'guess' : ''}${v === 1 ? ' one' : ''}">${v}</button>`).join('') + '</div>';
+    }).join('');
+    for (const b of box.querySelectorAll('button')) b.onclick = () => pickChip(chipSrc, +b.dataset.u, +b.dataset.v);
+  }
+  function pickChip(cur, ui, v) {
+    if (game.busy || game.over || !cur) return;
+    const u = cur.unknown[ui]; if (!u) return;
+    // そのときの読み取りを止めて（自動の多数決で書き換わらないように）、その「？」を目 v のサイコロにする
+    const r = Object.assign({}, cur, { dice: cur.dice.concat([{ value: v, manual: true, pips: u.pips, box: u.box, center: [u.box[0] + u.box[2] / 2, u.box[1] + u.box[3] / 2], size: 0 }]),
+      unknown: cur.unknown.filter((x, i) => i !== ui) });
+    held = { reading: r };
+    if (judge(r).ok) { confirmed = r; held = null; }
+    renderRead();
+  }
+
+  // 大きいサイコロ×2：いちばん大きいサイコロの番号（オプションが切れているか、大きさがそろっていれば -1）
+  function dieSize(d) { return d.size || (d.pips && d.pips.length ? 10.9 * median(d.pips.map(p => (p.red ? p.r / 2.6 : p.r))) : 0); }
+  function median(a) { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
+  function bigIndex(dice) {
+    if (!opt.big) return -1;
+    const sz = dice.map(dieSize);
+    if (sz.some(s => !s)) return -1;
+    const mx = Math.max(...sz), mn = Math.min(...sz);
+    return mx >= BIG_RATIO * mn ? sz.indexOf(mx) : -1;
   }
 
   function reread() { // その場でカメラ読み取りに戻る（候補と多数決をリセット）
     if (game.busy || game.over || !camera.on) return;
-    confirmed = null; stable = null; latest = null; unknownSince = 0;
+    confirmed = null; stable = null; latest = null; unknownSince = 0; held = null;
     leaveStill();
     vote.reset(); stab.reset();
     rereads++;
@@ -168,17 +216,19 @@
   }
 
   /* ---------- 攻撃 ---------- */
-  function attack(dice, method) {
+  function attack(dice, method, big) {
     if (game.busy || game.over) return;
     game.busy = true;
     pauseReading(); // 攻撃が始まったら次のターン開始まで読み取りを止める
-    const t = game.turn, foe = 1 - t, res = calcDamage(dice, game.last[foe]);
+    const t = game.turn, foe = 1 - t, res = calcDamage(dice, big);
     game.turns++;
+    const chips = method === 'camera' && confirmed ? confirmed.dice.filter(d => d.manual).length : 0;
     track('dice_read', {
-      player: t === 0 ? 'you' : 'enemy', method, turn: game.turns, dice: dice.join(','),
-      die1: dice[0], die2: dice[1], sum: res.sum, same_mult: res.sameMult, link_mult: res.linkMult, damage: res.damage, rereads,
-      read_mode: method !== 'camera' ? method : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
-      promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0
+      player: t === 0 ? 'you' : 'opponent', method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
+      die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus, big: res.big >= 0 ? 1 : 0, damage: res.damage, rereads,
+      read_mode: method !== 'camera' ? method : chips ? 'chip' : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
+      promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0, chips,
+      split: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.split).length : 0
     });
     game.hp[foe] -= res.damage;
     game.last[t] = dice.slice();
@@ -189,13 +239,15 @@
     pop.textContent = '-' + res.damage; pop.hidden = false;
     setTimeout(() => { pop.hidden = true; }, 1100);
 
-    const special = res.same && res.linked ? 'ダブル必殺！ ×4' : res.same ? '揃い目！ ×2' : res.linked ? 'リンク！ ×2' : '';
+    // 役が出たら召喚テキスト（モンスターの絵はまだない）。ピンゾロは超必殺技の特別なカットイン
+    const sm = SUMMON[res.yaku.id], special = !!(sm && sm.text);
     if (special) {
-      $('cutin-text').textContent = special;
-      const c = $('cutin'); c.hidden = true; void c.offsetWidth; c.hidden = false;
-      setTimeout(() => { c.hidden = true; }, 1600);
+      $('cutin-text').textContent = sm.title;
+      $('cutin-sub').textContent = sm.text;
+      const c = $('cutin'); c.hidden = true; c.className = 'cutin ' + res.yaku.id; void c.offsetWidth; c.hidden = false;
+      setTimeout(() => { c.hidden = true; }, res.yaku.id === 'pinzoro' ? 2400 : 1600);
     }
-    $('turn').innerHTML = `${NAMES[t]}の攻撃！ ${formula(res)} → <b>${res.damage}ダメージ</b>`;
+    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の攻撃！ ${formula(res)}` + (special ? `<br><small>${sm.text}</small>` : '');
     renderStatus();
 
     setTimeout(() => {
@@ -203,23 +255,27 @@
       if (game.hp[foe] <= 0) return finish(t);
       game.turn = foe;
       beginTurn();
-    }, special ? 1900 : 1300);
+    }, res.yaku.id === 'pinzoro' ? 2700 : special ? 1900 : 1300);
   }
 
   function finish(winner) {
     game.over = true;
-    track('battle_result', { result: winner === 0 ? 'win' : 'lose', winner: winner === 0 ? 'you' : 'enemy', turns: game.turns, hp_you: Math.max(0, game.hp[0]), hp_enemy: Math.max(0, game.hp[1]) });
-    $('result-title').textContent = winner === 0 ? '🎉 あなたの勝ち！' : '👹 敵の勝ち！';
-    $('result-text').textContent = `${game.turns}ターンで決着　（あなた HP ${Math.max(0, game.hp[0])} ／ 敵 HP ${Math.max(0, game.hp[1])}）`;
+    track('battle_result', { result: winner === 0 ? 'win' : 'lose', winner: winner === 0 ? 'you' : 'opponent', turns: game.turns, hp_you: Math.max(0, game.hp[0]), hp_opponent: Math.max(0, game.hp[1]) });
+    $('result-title').textContent = winner === 0 ? '🎉 あなたの勝ち！' : '🔴 相手の勝ち！';
+    $('result-text').textContent = `${game.turns}ターンで決着　（あなた HP ${Math.max(0, game.hp[0])} ／ 相手 HP ${Math.max(0, game.hp[1])}）`;
     show('screen-result');
   }
 
   /* ---------- 目を直す／手で入力 ---------- */
-  const fix = [null, null];
+  const fix = [null, null, null];
+  let fixBig = -1;
   function openFix() {
     if (game.busy || game.over) return;
-    const src = confirmed || (still && still.reading) || stable || latest, read = src ? src.dice.map(d => d.value) : [];
-    fix[0] = read[0] || null; fix[1] = read[1] || null;    // 読めた分は入れておく
+    const src = confirmed || (held && held.reading) || (still && still.reading) || stable || latest, read = src ? src.dice.map(d => d.value) : [];
+    for (let i = 0; i < DICE; i++) fix[i] = read[i] || null;  // 読めた分は入れておく
+    fixBig = src && src.dice.length === DICE ? bigIndex(src.dice) : -1;
+    $('fix-big').hidden = !opt.big;
+    for (const r of document.querySelectorAll('#fix-big input')) r.checked = +r.value === fixBig;
     $('fix-title').textContent = camera.on ? '目を直す' : '目を入力';
     renderFix();
     openModal('dlg-fix');
@@ -238,9 +294,9 @@
       }
       for (const b of pick.children) b.classList.toggle('on', +b.dataset.v === fix[slot]);
     }
-    const ok = fix[0] && fix[1];
+    const ok = fix.every(Boolean);
     $('fix-ok').disabled = !ok;
-    $('fix-calc').textContent = ok ? formula(calcDamage(fix, game.last[1 - game.turn])) : '2個とも選んでね';
+    $('fix-calc').textContent = ok ? formula(calcDamage(fix, opt.big ? fixBig : -1)) : `${DICE}個とも選んでね`;
   }
 
   /* ---------- カメラ ---------- */
@@ -317,10 +373,10 @@
     const r = stab.apply(analyze(pctx.getImageData(0, 0, pw, ph)), t0); // 時刻は撮った瞬間（解析時間の長短で0.3秒の判定がぶれないように）
     r.ms = performance.now() - t0;
     latest = r;
-    if (!confirmed) { // 確認中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
+    if (!confirmed && !held) { // 確認中・目の数チップで決めている途中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
       const v = vote.push(r);
       stable = v ? v.reading : null;
-      if (stable && judge(stable).ok && !game.busy && !game.over) confirmed = stable; // 2個とも緑で確定した瞬間に確認状態へ
+      if (stable && judge(stable).ok && !game.busy && !game.over && !held) confirmed = stable; // 3個とも緑で確定した瞬間に確認状態へ
       if (stable && stable.unknown.length) { if (!unknownSince) unknownSince = performance.now(); } else unknownSince = 0;
     }
     draw(r, bw, bh);
@@ -363,7 +419,7 @@
       const [x, y, w, h] = u.box;
       octx.strokeStyle = '#ff9f1c'; octx.lineWidth = lw * 1.4; octx.strokeRect(x * k, y * k, w * k, h * k);
       for (const p of u.pips) circle(p, '#ff9f1c', lw);
-      label('？', (x + w / 2) * k, y * k - 26 * dpr, '#ff9f1c', dpr);
+      label(u.multi ? '？×2' : u.edge ? '？はし' : '？' + ('①②③'[r.unknown.indexOf(u)] || ''), (x + w / 2) * k, y * k - 26 * dpr, '#ff9f1c', dpr);
     }
     drawTaps(k, dpr);
     octx.setTransform(1, 0, 0, 1, 0, 0);
@@ -400,7 +456,7 @@
 
   async function shutter(tapAt) { // tapAt: 画面内の割合 {fx, fy}（その場所をヒントにする）
     if (shooting || !camera.on || game.busy || game.over) return;
-    shooting = true; confirmed = null;
+    shooting = true; confirmed = null; held = null;
     const frames = [];
     for (let i = 0; i < SHOT_FRAMES; i++) {
       const f = grab(SHOT_WIDTH);
@@ -460,11 +516,12 @@
     octx.clearRect(0, 0, overlay.width, overlay.height);
   }
 
-  function addTap(cx, cy) { // 止めた画像の上のタップ＝サイコロ1個の中心候補（2個まで。3回目は古い方と入れ替え）
+  function addTap(cx, cy) { // 止めた画像の上のタップ＝サイコロ1個の中心候補（3個まで。4回目は古い方と入れ替え）
     if (!still || !still.reading) return;
     const xf = stillXform();
     still.hints.push({ x: (cx - xf.ox) / xf.s, y: (cy - xf.oy) / xf.s });
-    if (still.hints.length > 2) still.hints.shift();
+    if (still.hints.length > DICE) still.hints.shift();
+    held = null;
     still.reading = null; confirmed = null;
     showStill(); renderRead();
     setTimeout(readStill, 0);
@@ -495,7 +552,7 @@
   $('howto-close').onclick = () => closeModal('dlg-howto');
   $('btn-ok').onclick = () => {
     if (performance.now() < lockUntil) return;
-    if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera');
+    if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera', bigIndex(confirmed.dice));
   };
   $('btn-reread').onclick = reread;
   $('btn-shot').onclick = () => { leaveStill(); shutter(null); };
@@ -506,11 +563,18 @@
   };
   $('btn-fix').onclick = openFix;
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
+  for (const r of document.querySelectorAll('#fix-big input')) r.onchange = () => { fixBig = +r.value; renderFix(); };
+  // 設定：大きいサイコロ×2（スタート画面とメニューの両方。端末に覚えておく）
+  try { opt.big = localStorage.getItem('chinchiro.big') === '1'; } catch (e) { /* 保存できない環境 */ }
+  const setBig = on => { opt.big = on; $('opt-big').checked = on; $('menu-big').checked = on; try { localStorage.setItem('chinchiro.big', on ? '1' : '0'); } catch (e) { /* 無視 */ } if (!$('screen-battle').hidden) { renderRead(); } };
+  setBig(opt.big);
+  $('opt-big').onchange = e => setBig(e.target.checked);
+  $('menu-big').onchange = e => setBig(e.target.checked);
   $('fix-ok').onclick = () => {
-    if (!fix[0] || !fix[1]) return;
+    if (!fix.every(Boolean)) return;
     const read = confirmed ? confirmed.dice.map(d => d.value).sort().join() : null;
     closeModal('dlg-fix');
-    attack(fix.slice(), !camera.on ? 'manual' : read === fix.slice().sort().join() ? 'camera' : 'edited');
+    attack(fix.slice(), !camera.on ? 'manual' : read === fix.slice().sort().join() ? 'camera' : 'edited', opt.big ? fixBig : -1);
   };
   $('btn-debug').onclick = () => {
     showDebug = !showDebug;
