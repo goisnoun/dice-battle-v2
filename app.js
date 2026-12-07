@@ -56,7 +56,7 @@
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
     endShow(); $('banner').hidden = true;
-    if (id === 'screen-start') renderStart();
+    if (id === 'screen-start') { renderStart(); drawRoulette(false); }
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
   const openModal = id => { $(id).hidden = false; };
@@ -663,6 +663,27 @@
     $('btn-zukan').textContent = `📖 モンスター図鑑（${n.have}/${n.total}）`;
   }
 
+  /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。先攻プレイヤーの入れ替えはしない） ---------- */
+  let rlTopic = null, rlTimer = null;
+  function drawRoulette(reroll) {
+    if (reroll) track('roulette_reroll', { from: rlTopic || '' });
+    clearTimeout(rlTimer);
+    const final = R.pickRoulette(Math.random(), rlTopic), el = $('rl-text');
+    el.classList.add('spin');
+    let n = 0;
+    const tick = () => { // 短いシャッフル表示（約0.5秒）
+      if (++n < 8) {
+        el.textContent = R.rouletteText(R.ROULETTE[Math.floor(Math.random() * R.ROULETTE.length)]);
+        rlTimer = setTimeout(tick, 60);
+        return;
+      }
+      rlTimer = null; rlTopic = final;
+      el.textContent = R.rouletteText(final); el.classList.remove('spin');
+      track('roulette_shown', { topic: final, reroll: !!reroll });
+    };
+    tick();
+  }
+
   /* ---------- モンスター図鑑 ---------- */
   function openZukan() {
     const n = R.zukanCount(zukan);
@@ -702,6 +723,7 @@
   $('banner-menu').onclick = () => openModal('dlg-menu');
   for (const b of document.querySelectorAll('#mode-pick button')) b.onclick = () => setMode(b.dataset.mode);
   $('btn-zukan').onclick = openZukan;
+  $('rl-reroll').onclick = () => drawRoulette(true);
   $('menu-zukan').onclick = () => { closeModal('dlg-menu'); openZukan(); };
   $('zukan-close').onclick = () => { closeModal('dlg-zukan'); renderStart(); };
   $('zd-close').onclick = () => closeModal('dlg-zukan-detail');

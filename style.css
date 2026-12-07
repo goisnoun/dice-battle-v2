@@ -256,3 +256,14 @@ body.mode-adult .show { background: rgba(25,20,15,.88); }
 body.mode-adult .show.cut .show-band { background: linear-gradient(90deg, #a0522d, #d9a441); }
 body.mode-adult .show-dmg { color: #f5d28a; }
 body.mode-adult .art { border-style: dotted; border-radius: 18px 10px 20px 12px; }
+
+/* ===== 先攻決めルーレット ===== */
+.roulette { display: flex; gap: 8px; align-items: stretch; }
+.rl-box { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 2px solid var(--me); border-radius: 14px; background: rgba(47, 123, 255, .12); }
+.rl-label { font-size: 13px; color: var(--sub); }
+.rl-text { font-size: 20px; line-height: 1.35; }
+.rl-text.spin { opacity: .6; }
+.rl-note { font-size: 12px; color: var(--sub); }
+.btn.rl-reroll { flex: 0 0 auto; padding: 8px 12px; font-size: 15px; }
+body.mode-kids .rl-box { border-width: 3px; }
+body.mode-adult .rl-box { border-color: #8a6a4a; background: rgba(138, 106, 74, .15); }

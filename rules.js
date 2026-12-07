@@ -143,5 +143,19 @@
       text: ok ? x[mode(m)] : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail };
+  /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。勝った方がブルーファースト＝先攻を担当する） ---------- */
+  const ROULETTE = [
+    '名前の文字数が多い方', '名前の文字数が少ない方', '生まれ月の数字が大きい方', '生まれ月の数字が小さい方',
+    '身長が高い方', '身長が低い方', '手のひらが大きい方', '手のひらが小さい方',
+    '長髪の方', 'このスマホの左にいる方', 'このスマホの右にいる方', '指パッチンが上手い方',
+    '昨日の寝た時間が早い方', '食いしん坊の方', 'よく遅刻する方', 'じゃんけんで勝った方' ];
+  // rand は 0〜1。prev（いま出ているお題）を渡すと、引き直しで同じお題が続かない
+  function pickRoulette(rand, prev) {
+    const pool = ROULETTE.filter(t => t !== prev);
+    const r = Math.min(Math.max(Number(rand) || 0, 0), 0.999999);
+    return pool[Math.floor(r * pool.length)];
+  }
+  const rouletteText = t => `先攻は『${t}』`;
+
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

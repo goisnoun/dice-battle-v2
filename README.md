@@ -66,6 +66,8 @@ iPad でカメラを使う方法（どちらか）：
 
 ## 画面の動き
 
+- **先攻決めルーレット**（スタート画面）：開いた時点でお題（16項目、`rules.js` の `ROULETTE`）が1つ出ている。「🔁 やり直し」で引き直し（同じお題は続けて出ない、約0.5秒のシャッフル）。2人で比べて勝った方がブルーファースト（先攻）を担当する運用で、ゲーム側の先攻は入れ替えない。
+
 - カメラは **手持ち撮影のみ**。約0.3秒ごとに判定し、**直近5回のうち3回以上同じ結果**になったら確定（チラつき防止）
 - **3個とも緑で確定した瞬間に確認状態**になり、「3と5と1を読み取った！」と **目だけ** を出す（役名・ダメージは攻撃演出まで出さない）。確認中は読み取り結果を固定する（映像の上の枠表示は動き続ける）
   - **「🐲 チロモン召喚！」**（横長の大きいメイン）：その目で攻撃演出へ
@@ -142,8 +144,10 @@ var GA_MEASUREMENT_ID = 'G-XXXXXXX'; // ← ★ここを差し替える
 | `dice_read` | 攻撃したとき | `player`(blue / red), `method`(camera / manual), `turn`, `dice_count`（3）, `dice`(例 `3,5,1`), `die1`, `die2`, `die3`, `sum`, `yaku`（pinzoro / zorome / shigoro / me / none / hifumi）, `yaku_mult`（ピンゾロは null）, `bonus`（目ありの追加ダメージ）, `instant_win`（ピンゾロの一撃必殺なら true）, `monster`（召喚されたモンスター名）, `monster_id`, `monster_new`（図鑑に初登録なら true）, `mode`, `damage`（実際に削ったHP。一撃必殺は相手の残りHP）, `rereads`（そのターンに「読み取り直す」を押した回数）, `read_mode`（auto＝自動 / tap＝タップ読み取り / tap_hint＝場所ヒントつき / chip＝目の数チップ / edited / manual）, `taps`（場所ヒントの数）, `promoted`（安定昇格で決めた目の数 0〜3）, `chips`（目の数チップで決めた目の数）, `split`（3個前提の分け直しで決めた目の数） |
 | `battle_result` | 決着 | `winner`(blue / red), `turns`, `instant_win`（ピンゾロ一撃必殺で決着なら true）, `hp_blue`, `hp_red` |
 | `zukan_open` | 図鑑を開いた | `registered`（登録数）, `total`（19） |
+| `roulette_shown` | 先攻決めルーレットのお題が出た（スタート画面を開いたとき・やり直しのあと） | `topic`（お題の文言）, `reroll`（やり直しで出たなら true） |
+| `roulette_reroll` | ルーレットの「やり直し」を押した | `from`（それまで出ていたお題） |
 
-第6弾で変えたパラメータ：`player`・`winner` の `enemy` → `opponent`、`hp_enemy` → `hp_opponent`（「敵」という表現をやめたため）。`same_mult`・`link_mult` は廃止（役に一本化）し、`yaku`・`yaku_mult`・`bonus`・`die3`・`dice_count`・`chips`・`split` を追加。第7弾で `big` を廃止し、`monster` を追加。第8弾で `instant_win`・`monster_new`・`mode` と `zukan_open` を追加。第9弾で `player`・`winner` を blue / red に、`hp_you`・`hp_opponent` を `hp_blue`・`hp_red` に変更（「あなた／相手」の廃止）。`battle_result` の `result` は廃止、`monster_id` を追加。`method` の edited は無くなった（目を直すボタンの廃止）。
+第6弾で変えたパラメータ：`player`・`winner` の `enemy` → `opponent`、`hp_enemy` → `hp_opponent`（「敵」という表現をやめたため）。`same_mult`・`link_mult` は廃止（役に一本化）し、`yaku`・`yaku_mult`・`bonus`・`die3`・`dice_count`・`chips`・`split` を追加。第7弾で `big` を廃止し、`monster` を追加。第8弾で `instant_win`・`monster_new`・`mode` と `zukan_open` を追加。第9弾で `player`・`winner` を blue / red に、`hp_you`・`hp_opponent` を `hp_blue`・`hp_red` に変更（「あなた／相手」の廃止）。`battle_result` の `result` は廃止、`monster_id` を追加。`method` の edited は無くなった（目を直すボタンの廃止）。第10弾で `roulette_shown`・`roulette_reroll` を追加。
 
 Console には `[GA4] dice_read {...}` の形で出ます。
 

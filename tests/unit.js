@@ -90,6 +90,20 @@ eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adu
   eq('壊れた保存値（知らない key・重複）は無視', zukanCount(['shigoro', 'shigoro', 'zzz']).have, 1);
   eq('知らない key は登録しない', zukanRegister([], 'zzz').isNew, false);
 }
+// 先攻・後攻決めルーレット
+{
+  const { ROULETTE, pickRoulette, rouletteText } = DiceRules;
+  eq('お題は16項目・重複なし', [ROULETTE.length, new Set(ROULETTE).size], [16, 16]);
+  eq('お題の文言（最初と最後）', [ROULETTE[0], ROULETTE[15]], ['名前の文字数が多い方', 'じゃんけんで勝った方']);
+  eq('rand 0 と 0.99 で端のお題', [pickRoulette(0), pickRoulette(0.99)], [ROULETTE[0], ROULETTE[15]]);
+  eq('範囲外の rand でも表のお題', [pickRoulette(-1), pickRoulette(1), pickRoulette(NaN)].every(x => ROULETTE.includes(x)), true);
+  let same = false; for (const p of ROULETTE) for (let i = 0; i < 20; i++) if (pickRoulette(i / 20, p) === p) same = true;
+  eq('引き直しで同じお題が続かない', same, false);
+  const seen = new Set(); for (let i = 0; i < 16; i++) seen.add(pickRoulette(i / 16 + 0.01));
+  eq('すべてのお題が出うる', seen.size, 16);
+  eq('表示文言', rouletteText('身長が高い方'), '先攻は『身長が高い方』');
+  eq('「敵」を使わない', ROULETTE.some(x => x.includes('敵')), false);
+}
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
 eq('縦長映像→横枠', coverCrop(1080, 1920, 1000, 500), { sx: 0, sy: 690, sw: 1080, sh: 540 });
