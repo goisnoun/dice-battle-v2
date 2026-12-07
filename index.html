@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>サイコロバトル v2</title>
+<link rel="stylesheet" href="style.css?v=3">
+<script>
+  // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
+  var GA_MEASUREMENT_ID = 'G-XXXXXXX';
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+  if (!/X{4}/.test(GA_MEASUREMENT_ID)) { // プレースホルダのままなら読み込まない（コンソールにだけ出す）
+    var s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_MEASUREMENT_ID;
+    document.head.appendChild(s);
+    gtag('js', new Date());
+    gtag('config', GA_MEASUREMENT_ID);
+  }
+</script>
+</head>
+<body>
+
+<!-- ===== スタート画面 ===== -->
+<section id="screen-start" class="screen">
+  <div class="start-box">
+    <h1>🎲 サイコロバトル <small>v2</small></h1>
+    <p class="lead">実物のサイコロ2個を振って、カメラで読み取って戦おう！</p>
+    <ul class="rule-mini">
+      <li>HPは2人とも <b>30</b></li>
+      <li>ダメージ ＝ 合計 × 揃い目 × リンク</li>
+      <li>揃い目：2個が同じ目なら <b>×2</b></li>
+      <li>リンク：相手が前のターンに出した目と同じ目があれば <b>×2</b></li>
+    </ul>
+    <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
+    <button id="btn-howto" class="btn">📖 遊び方・撮影のコツ</button>
+    <p class="small">1台のスマホ／タブレットを交代で使う、2人対戦です。</p>
+  </div>
+</section>
+
+<!-- ===== バトル画面 ===== -->
+<section id="screen-battle" class="screen" hidden>
+  <header class="status">
+    <div class="fighter" id="f-0">
+      <div class="f-name">🧑 あなた</div>
+      <div class="hpbar"><div class="hpfill"></div></div>
+      <div class="f-row"><span class="hp">30</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="pop" hidden></div>
+    </div>
+    <div class="fighter" id="f-1">
+      <div class="f-name">👹 敵</div>
+      <div class="hpbar"><div class="hpfill"></div></div>
+      <div class="f-row"><span class="hp">30</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="pop" hidden></div>
+    </div>
+  </header>
+
+  <div id="turn" class="turn">あなたのターン</div>
+
+  <div id="stage" class="stage">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div id="stage-msg" class="stage-msg" hidden></div>
+    <button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button>
+  </div>
+
+  <div class="panel">
+    <div id="read" class="read">
+      <div id="read-main" class="read-main">読み取り中…</div>
+      <div id="read-calc" class="read-calc"></div>
+      <ul id="read-hints" class="hints" hidden>
+        <li>読めないときは、サイコロ同士を少し放してみて</li>
+        <li>サイコロに影が落ちていないか確認して</li>
+      </ul>
+    </div>
+    <div class="buttons">
+      <button id="btn-ok" class="btn primary big" disabled>✅ 認識OK（攻撃）</button>
+      <button id="btn-fix" class="btn">✏️ 目を直す</button>
+      <button id="btn-menu" class="btn icon" title="メニュー">☰</button>
+    </div>
+  </div>
+
+  <div id="cutin" class="cutin" hidden><div class="cutin-band"><span id="cutin-text"></span></div></div>
+</section>
+
+<!-- ===== 勝敗画面 ===== -->
+<section id="screen-result" class="screen" hidden>
+  <div class="start-box">
+    <h1 id="result-title">勝利！</h1>
+    <p id="result-text" class="lead"></p>
+    <button id="btn-again" class="btn big primary">🔁 もう一度</button>
+    <button id="btn-top" class="btn">トップへ</button>
+  </div>
+</section>
+
+<!-- ===== 目を直す／手で入力 ===== -->
+<div id="dlg-fix" class="modal" hidden>
+  <div class="sheet">
+    <h2 id="fix-title">目を直す</h2>
+    <div class="fix-row"><span>1個目</span><div class="pick" data-slot="0"></div></div>
+    <div class="fix-row"><span>2個目</span><div class="pick" data-slot="1"></div></div>
+    <div id="fix-calc" class="read-calc"></div>
+    <div class="buttons">
+      <button id="fix-ok" class="btn primary" disabled>⚔️ この目で攻撃</button>
+      <button id="fix-cancel" class="btn">戻る</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== メニュー ===== -->
+<div id="dlg-menu" class="modal" hidden>
+  <div class="sheet">
+    <h2>メニュー</h2>
+    <button id="menu-howto" class="btn">📖 遊び方・撮影のコツ</button>
+    <button id="menu-camera" class="btn">📷 カメラを再起動</button>
+    <button id="menu-quit" class="btn">🏳️ 対戦をやめてトップへ</button>
+    <button id="menu-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+
+<!-- ===== 遊び方 ===== -->
+<div id="dlg-howto" class="modal" hidden>
+  <div class="sheet scroll">
+    <h2>📖 遊び方</h2>
+    <ol>
+      <li>自分のターンになったら、実物のサイコロを <b>2個</b> 振る</li>
+      <li>スマホ／タブレットを手に持って、サイコロを映す</li>
+      <li>画面の下に読み取った目とダメージが出る。合っていたら <b>「✅ 認識OK（攻撃）」</b></li>
+      <li>違っていたら <b>「✏️ 目を直す」</b> で直してから攻撃</li>
+      <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
+    </ol>
+    <h3>ダメージの計算</h3>
+    <p><b>出目の合計 × 揃い目倍率 × リンク倍率</b></p>
+    <ul>
+      <li>揃い目倍率：2個が同じ目なら ×2</li>
+      <li>リンク倍率：自分の目のどれかが、相手が直前のターンに出した目のどれかと同じなら ×2（最初のターンは ×1）</li>
+    </ul>
+    <h3>📷 撮影のコツ</h3>
+    <ul>
+      <li><b>無地の場所</b>で遊ぶ（柄や文字のある所だと読み間違えやすい）</li>
+      <li>サイコロに<b>影が落ちない明るさ</b>で。手やスマホの影にも注意</li>
+      <li>サイコロを<b>大きめに</b>写す（画面の幅の1/5くらいが目安）</li>
+      <li>なるべく<b>真上から</b>。斜めすぎると横の面の目と混ざります</li>
+      <li>くっついていても読めますが、読めないときは少し放してみて</li>
+    </ul>
+    <h3>画面の見方</h3>
+    <ul>
+      <li><span class="sw green"></span> 緑：読めた目（枠の数字がそのサイコロの目）</li>
+      <li><span class="sw gray"></span> グレー：無視した丸（横の面の目・ゴミなど）</li>
+      <li><span class="sw orange"></span> オレンジの枠と「？」：読めなかった所</li>
+    </ul>
+    <p class="small">カメラが使えないときも「✏️ 目を入力」で遊べます。</p>
+    <button id="howto-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+
+<script src="rules.js?v=3"></script>
+<script src="vision.js?v=3"></script>
+<script src="app.js?v=3"></script>
+</body>
+</html>

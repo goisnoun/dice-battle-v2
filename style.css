@@ -1,0 +1,108 @@
+/* サイコロバトル v2 — iPad Safari で縦・横ともスクロールなしで1画面に収める */
+:root {
+  --bg: #14161f; --panel: #1f2330; --line: #33394b; --text: #f1f3f8; --sub: #a6adc0;
+  --me: #3d8bff; --foe: #ff5a5f; --ok: #22c55e; --warn: #ff9f1c;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }      /* 演出などが出っぱなしにならないよう、hidden を最優先 */
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+button { font: inherit; color: inherit; }
+
+.screen { position: fixed; inset: 0; height: 100vh; height: 100dvh; display: flex; }
+
+/* ---------- スタート／結果 ---------- */
+#screen-start, #screen-result { align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+.start-box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: center; }
+h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
+h1 small { font-size: .5em; color: var(--sub); }
+.lead { margin: 0; color: var(--sub); }
+.small { font-size: 13px; color: var(--sub); margin: 0; }
+.rule-mini { text-align: left; background: var(--panel); border-radius: 12px; padding: 12px 12px 12px 30px; margin: 0; line-height: 1.7; }
+
+.btn { border: 1px solid var(--line); background: #2a2f40; border-radius: 12px; padding: 12px 16px; font-size: 17px; cursor: pointer; touch-action: manipulation; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn.primary { background: var(--me); border-color: var(--me); font-weight: 700; }
+.btn.big { font-size: 20px; padding: 14px 18px; }
+.btn:disabled { opacity: .38; cursor: not-allowed; }
+.btn.icon { flex: 0 0 auto; width: 52px; padding: 12px 0; }
+
+/* ---------- バトル ---------- */
+#screen-battle { flex-direction: column; }
+.status { display: flex; gap: 8px; padding: 8px 10px 0; padding-top: max(8px, env(safe-area-inset-top)); }
+.fighter { flex: 1; position: relative; background: var(--panel); border: 2px solid transparent; border-radius: 12px; padding: 6px 10px; min-width: 0; transition: border-color .2s, opacity .2s; opacity: .7; }
+.fighter.active { opacity: 1; }
+#f-0.active { border-color: var(--me); }
+#f-1.active { border-color: var(--foe); }
+.f-name { font-weight: 700; font-size: 15px; }
+.hpbar { height: 10px; background: #0c0e14; border-radius: 6px; overflow: hidden; margin: 4px 0; }
+.hpfill { height: 100%; width: 100%; background: var(--ok); transition: width .6s ease, background .3s; }
+.f-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--sub); gap: 6px; }
+.hp { font-size: 18px; font-weight: 800; color: var(--text); }
+.last b { color: var(--text); font-size: 15px; letter-spacing: 1px; }
+.pop { position: absolute; right: 10px; top: 4px; font-size: 26px; font-weight: 900; color: #ffd166; text-shadow: 0 2px 4px #000; animation: pop 1.1s ease-out forwards; pointer-events: none; }
+@keyframes pop { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.2); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+
+.turn { margin: 6px 10px 0; padding: 6px 10px; border-radius: 10px; background: var(--me); font-weight: 700; font-size: 15px; text-align: center; line-height: 1.35; }
+.turn.foe { background: var(--foe); }
+.turn small { font-weight: 400; opacity: .9; }
+
+.stage { position: relative; flex: 1 1 auto; min-height: 120px; margin: 6px 10px 0; border-radius: 12px; overflow: hidden; background: #000; }
+/* 映像は枠いっぱいに切り抜き（cover）。解析も同じ範囲だけを使い、overlay は同じ枠にぴったり重ねる */
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage video { object-fit: cover; }
+.stage canvas { pointer-events: none; }
+.stage-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; background: rgba(0,0,0,.7); font-size: 16px; line-height: 1.6; }
+.chip { position: absolute; right: 8px; top: 8px; border: 0; border-radius: 99px; padding: 4px 10px; font-size: 12px; background: rgba(0,0,0,.55); }
+
+.panel { padding: 6px 10px; padding-bottom: calc(8px + var(--safe-b)); display: flex; flex-direction: column; gap: 6px; }
+.read { background: var(--panel); border-radius: 12px; padding: 6px 10px; min-height: 56px; }
+.read-main { font-size: 17px; font-weight: 700; }
+.read-main .dice { font-size: 22px; letter-spacing: 2px; }
+.read-calc { font-size: 15px; color: #ffd166; font-variant-numeric: tabular-nums; }
+.read.bad .read-main { color: var(--warn); }
+.hints { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: var(--sub); line-height: 1.45; }
+.buttons { display: flex; gap: 8px; }
+.buttons .btn { flex: 1; }
+.buttons .btn.big { flex: 2; }
+
+/* 横向き：映像を左、操作を右に */
+@media (orientation: landscape) {
+  #screen-battle { display: grid; grid-template-columns: minmax(0, 1fr) min(360px, 40vw); grid-template-rows: auto auto minmax(0, 1fr); }
+  .status { grid-column: 2; grid-row: 1; padding-right: max(10px, env(safe-area-inset-right)); }
+  .turn { grid-column: 2; grid-row: 2; margin-right: max(10px, env(safe-area-inset-right)); }
+  .stage { grid-column: 1; grid-row: 1 / 4; margin: 10px 0 10px 10px; margin-left: max(10px, env(safe-area-inset-left)); margin-bottom: calc(10px + var(--safe-b)); }
+  .panel { grid-column: 2; grid-row: 3; justify-content: flex-end; overflow-y: auto; padding-right: max(10px, env(safe-area-inset-right)); }
+  .buttons { flex-wrap: wrap; }
+  .buttons .btn.big { flex-basis: 100%; }
+}
+/* 背の低い画面（スマホ横向きなど）では詰める */
+@media (max-height: 500px) {
+  .f-name { font-size: 13px; } .hp { font-size: 15px; } .turn { font-size: 13px; padding: 4px 8px; }
+  .hints { display: none; } .btn { padding: 8px 10px; font-size: 15px; } .btn.big { font-size: 16px; padding: 10px; }
+  .read { min-height: 0; } .read-main { font-size: 15px; }
+}
+
+/* ---------- 必殺技カットイン（初期は hidden） ---------- */
+.cutin { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; z-index: 20; background: rgba(0,0,0,.35); animation: fade 1.6s forwards; }
+.cutin-band { width: 100%; padding: 18px 0; background: linear-gradient(90deg, #ff3d3d, #ffb000); transform: skewY(-6deg); text-align: center; animation: slide 1.6s ease-out forwards; }
+.cutin-band span { display: inline-block; transform: skewY(6deg); font-size: clamp(28px, 7vw, 56px); font-weight: 900; text-shadow: 0 3px 0 #7a1010, 0 0 12px #000; }
+@keyframes slide { 0% { transform: translateX(-110%) skewY(-6deg); } 18%, 80% { transform: translateX(0) skewY(-6deg); } 100% { transform: translateX(110%) skewY(-6deg); } }
+@keyframes fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- ダイアログ ---------- */
+.modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.sheet { width: min(520px, 100%); max-height: 100%; background: var(--panel); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.sheet.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sheet h2 { margin: 0; font-size: 20px; } .sheet h3 { margin: 6px 0 0; font-size: 16px; }
+.sheet ol, .sheet ul { margin: 0; padding-left: 22px; line-height: 1.6; } .sheet p { margin: 0; }
+.fix-row { display: flex; align-items: center; gap: 10px; }
+.fix-row > span { width: 3.5em; color: var(--sub); }
+.pick { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; flex: 1; }
+.pick button { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: #111; font-size: 22px; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+.pick button.on { border-color: var(--me); background: #d7e7ff; box-shadow: 0 0 0 3px var(--me); }
+.pick button.one { color: #d11; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: middle; }
+.sw.green { background: #2ee66b; } .sw.gray { background: #9aa0aa; } .sw.orange { background: var(--warn); }

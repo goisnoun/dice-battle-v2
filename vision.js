@@ -1,0 +1,577 @@
+/*
+ * vision.js — サイコロの目の読み取り（画像解析）
+ *
+ * 入力 : ImageData と同じ形 { data: RGBA, width, height }
+ * 出力 : { dice, unknown, ignored, blobs }（座標はすべて入力画像のピクセル）
+ *
+ * 流れ : 1) 目（ピップ）を先に探す
+ *        2) 2つの目を「面の対角」と仮定し、3×3格子に当てはめて6パターンと照合
+ *        3) 重ならない面の組み合わせを選ぶ
+ *        4) 側面・大きさ違い・説明できない目を仕分ける
+ *
+ * 長さはすべて「目の半径」「格子の間隔」に対する比で扱う（写る大きさに依存しない）。
+ * 目の楕円のつぶれ方から面の傾きが分かるので、斜めから撮っても格子に戻せる。
+ */
+(function (root) {
+  'use strict';
+
+  const VISION = {
+    PROC_WIDTH: 720,        // 解析する画像の横幅(px)
+    DARK_RATIO: 0.75,       // 周囲の平均の何倍より暗ければ「目の候補」か
+    MIN_RADIUS_RATIO: 0.0035, // 目の最小半径（画像の横幅比）
+    MAX_RADIUS_RATIO: 0.11,   // 目の最大半径（画像の横幅比）
+    MIN_FILL: 0.84,         // 楕円としての詰まり具合
+    MIN_ASPECT: 0.36,       // 楕円の短径/長径の下限
+    MAX_INSIDE: 0.66,       // 目の明るさ ÷ 周りの明るさ の上限
+    RING_OK: 13,            // 周囲16方向のうち明るくないといけない数
+    GROUP_SIZE: [0.76, 1.32], // グループ内の目の大きさ（半径比）
+    GLOBAL_SIZE: [0.36, 2.8], // 画像全体での目の大きさ（基準との半径比。大小2倍のサイコロ混在まで想定）
+    RED_ONE_MAX: 4.6,       // 赤い1の目だけはここまで大きくてよい
+    SPACING: [2.1, 4.4],    // 格子の間隔 ÷ 目の半径
+    SNAP_TOL: 0.42,         // 格子点からのずれの許容（格子の間隔を1とする）
+    MAX_RESIDUAL: 0.17,     // 当てはめ後のずれの許容
+    SQUARE: 1.55,           // この範囲（格子単位）に余計な目があれば不採用
+    HALF: 1.85,             // 面の半分の大きさ（格子単位）
+    SIDE_SHAPE: 1.28,       // 上面と形（つぶれ方）がこれ以上違う面は側面とみなす
+    MAX_BLOBS: 160
+  };
+
+  /* ---------- 2×2対称行列（楕円の形）の小道具 ---------- */
+  // C = [xx, xy, yy]
+  function det(C) { return C[0] * C[2] - C[1] * C[1]; }
+  function shapeDiff(A, B) { // 2つの楕円の形の違い（1=同じ、大きさは無視）
+    const da = det(A), db = det(B);
+    if (da <= 0 || db <= 0) return 99;
+    const tr = (A[2] * B[0] - 2 * A[1] * B[1] + A[0] * B[2]) / Math.sqrt(da * db);
+    const h = Math.max(1, tr / 2);
+    return h + Math.sqrt(h * h - 1);
+  }
+  function axes(C) {
+    const m = (C[0] + C[2]) / 2, d = Math.sqrt(Math.max(0, m * m - det(C)));
+    return { major: 2 * Math.sqrt(m + d), minor: 2 * Math.sqrt(Math.max(1e-6, m - d)) };
+  }
+  function meanCov(list) {
+    const s = [0, 0, 0];
+    for (const b of list) for (let k = 0; k < 3; k++) s[k] += b.C[k] / (b.r * b.r);
+    return s.map(v => v / list.length);
+  }
+  function median(a) {
+    if (!a.length) return 0;
+    const s = Array.from(a).sort((x, y) => x - y);
+    return s[s.length >> 1];
+  }
+
+  /* ---------- 1) 目（ピップ）を探す ---------- */
+
+  function greenPlane(img) { // 赤い目も黒い目も G チャンネルでは暗く写る
+    const n = img.width * img.height, out = new Uint8ClampedArray(n), d = img.data;
+    for (let i = 0, p = 1; i < n; i++, p += 4) out[i] = d[p];
+    return { v: out, w: img.width, h: img.height, scale: 1 };
+  }
+  function halve(L) {
+    const w = L.w >> 1, h = L.h >> 1, out = new Uint8ClampedArray(w * h), s = L.v;
+    for (let y = 0; y < h; y++) {
+      let a = y * 2 * L.w, b = a + L.w;
+      for (let x = 0; x < w; x++, a += 2, b += 2) out[y * w + x] = (s[a] + s[a + 1] + s[b] + s[b + 1]) >> 2;
+    }
+    return { v: out, w, h, scale: L.scale * 2 };
+  }
+  function integral(L) {
+    const W = L.w + 1, sum = new Uint32Array(W * (L.h + 1));
+    for (let y = 0; y < L.h; y++) {
+      let row = 0;
+      for (let x = 0; x < L.w; x++) {
+        row += L.v[y * L.w + x];
+        sum[(y + 1) * W + x + 1] = sum[y * W + x + 1] + row;
+      }
+    }
+    return sum;
+  }
+  function darkMask(L, sum, R) {
+    const { w, h, v } = L, W = w + 1, mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+      for (let x = 0; x < w; x++) {
+        const x0 = x < R ? 0 : x - R, x1 = x + R + 1 > w ? w : x + R + 1;
+        const m = (sum[y1 * W + x1] - sum[y0 * W + x1] - sum[y1 * W + x0] + sum[y0 * W + x0]) / ((x1 - x0) * (y1 - y0));
+        const p = v[y * w + x];
+        if (p < m * VISION.DARK_RATIO && p < m - 12) mask[y * w + x] = 1;
+      }
+    }
+    return mask;
+  }
+  function components(L, mask, seeds, fullW) {
+    const { w, h } = L, stack = new Int32Array(w * h), maxSide = w * VISION.MAX_RADIUS_RATIO * 2.4;
+    const minArea = Math.max(9, Math.PI * Math.pow(fullW * VISION.MIN_RADIUS_RATIO / L.scale, 2));
+    for (let start = 0; start < mask.length; start++) {
+      if (!mask[start]) continue;
+      let sp = 0, n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+      stack[sp++] = start; mask[start] = 0;
+      while (sp) {
+        const i = stack[--sp], x = i % w, y = (i / w) | 0;
+        n++; sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        if (x > 0 && mask[i - 1]) { mask[i - 1] = 0; stack[sp++] = i - 1; }
+        if (x < w - 1 && mask[i + 1]) { mask[i + 1] = 0; stack[sp++] = i + 1; }
+        if (y > 0 && mask[i - w]) { mask[i - w] = 0; stack[sp++] = i - w; }
+        if (y < h - 1 && mask[i + w]) { mask[i + w] = 0; stack[sp++] = i + w; }
+      }
+      if (n < minArea || x0 === 0 || y0 === 0 || x1 === w - 1 || y1 === h - 1) continue;
+      if (x1 - x0 > maxSide || y1 - y0 > maxSide) continue;
+      const mx = sx / n, my = sy / n;
+      const C = [sxx / n - mx * mx + 1 / 12, sxy / n - mx * my, syy / n - my * my + 1 / 12];
+      const D = det(C); if (D <= 0) continue;
+      const fill = n / (4 * Math.PI * Math.sqrt(D)), ax = axes(C);
+      if (fill < 0.66 || ax.minor / ax.major < 0.28) continue;
+      const s = L.scale;
+      seeds.push({ x: (mx + 0.5) * s - 0.5, y: (my + 0.5) * s - 0.5, r: Math.sqrt(n / Math.PI) * s, C: C.map(c => c * s * s) });
+    }
+  }
+
+  // 見つけた場所を元の解像度で測り直す（どの倍率で見つけても同じ大きさになるように）
+  function refine(img, G, seed, visited, stamp) {
+    const { w, h, v } = G, d = img.data;
+    const ringAt = (cx, cy, C, k) => { // 楕円のk倍の周上16点
+      const l11 = Math.sqrt(4 * C[0]), l21 = 4 * C[1] / l11, l22 = Math.sqrt(Math.max(1e-6, 4 * C[2] - l21 * l21));
+      const pts = [];
+      for (let a = 0; a < 16; a++) {
+        const c = Math.cos(a * Math.PI / 8) * k, s = Math.sin(a * Math.PI / 8) * k;
+        const x = Math.round(cx + l11 * c), y = Math.round(cy + l21 * c + l22 * s);
+        if (x < 0 || y < 0 || x >= w || y >= h) return null;
+        pts.push(y * w + x);
+      }
+      return pts;
+    };
+    let ring = ringAt(seed.x, seed.y, seed.C, 1.65);
+    if (!ring) return null;
+    const ringV0 = median(ring.map(i => v[i]));
+    // 種：中心付近でいちばん暗い画素
+    let si = -1, sv = 256; const rr = Math.max(1, Math.round(seed.r * 0.6));
+    for (let y = Math.round(seed.y) - rr; y <= seed.y + rr; y++) for (let x = Math.round(seed.x) - rr; x <= seed.x + rr; x++) {
+      if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
+      const i = y * w + x; if (v[i] < sv) { sv = v[i]; si = i; }
+    }
+    if (si < 0) return null;
+    let ins = 0, cnt = 0;
+    for (const dx of [-0.35, 0, 0.35]) for (const dy of [-0.35, 0, 0.35]) {
+      const x = Math.round(seed.x + dx * seed.r), y = Math.round(seed.y + dy * seed.r);
+      if (x >= 0 && y >= 0 && x < w && y < h) { ins += v[y * w + x]; cnt++; }
+    }
+    ins /= Math.max(1, cnt);
+    if (ins > ringV0 * 0.8) return null;
+    const T = (Math.min(ins, sv + 0.5 * (ins - sv) + 6) + ringV0) / 2;
+    const lim = Math.max(5, axes(seed.C).major * 1.9), maxN = Math.PI * Math.pow(seed.r * 1.9, 2) + 30;
+    const stack = [si]; visited[si] = stamp;
+    let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0, R = 0, Gs = 0, B = 0;
+    while (stack.length) {
+      const i = stack.pop(), x = i % w, y = (i / w) | 0;
+      if (Math.abs(x - seed.x) > lim || Math.abs(y - seed.y) > lim || x < 1 || y < 1 || x > w - 2 || y > h - 2) return null;
+      n++; if (n > maxN) return null;
+      sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y;
+      R += d[i * 4]; Gs += d[i * 4 + 1]; B += d[i * 4 + 2];
+      for (const j of [i - 1, i + 1, i - w, i + w]) if (visited[j] !== stamp && v[j] < T) { visited[j] = stamp; stack.push(j); }
+    }
+    if (n < 8) return null;
+    const mx = sx / n, my = sy / n;
+    const C = [sxx / n - mx * mx + 1 / 12, sxy / n - mx * my, syy / n - my * my + 1 / 12], D = det(C);
+    if (D <= 0) return null;
+    const fill = n / (4 * Math.PI * Math.sqrt(D)), ax = axes(C), aspect = ax.minor / ax.major;
+    if (fill < VISION.MIN_FILL || fill > 1.12 || aspect < VISION.MIN_ASPECT) return null;
+    ring = ringAt(mx, my, C, 1.5);
+    if (!ring) return null;
+    const rv = ring.map(i => v[i]), ringV = median(rv), inside = Gs / n;
+    if (inside > ringV * VISION.MAX_INSIDE) return null;
+    const cut = inside + 0.55 * (ringV - inside);
+    let ok = 0; for (const t of rv) if (t > cut) ok++;
+    if (ok < VISION.RING_OK) return null;
+    // 赤いかどうか：周り（白い面）を基準に白バランスを取って比べる
+    const rR = median(ring.map(i => d[i * 4])) || 1, rG = ringV || 1, rB = median(ring.map(i => d[i * 4 + 2])) || 1;
+    const red = R / n / rR - (Gs / n / rG + B / n / rB) / 2;
+    const r = Math.sqrt(n / Math.PI);
+    return { x: mx, y: my, r, C, aspect, fill, inside, ringV, contrast: 1 - inside / ringV, red: red > 0.2 && R > 1.45 * Gs, redness: red };
+  }
+
+  function findPips(img) {
+    const G = greenPlane(img), L1 = halve(G), L2 = halve(L1), seeds = [];
+    for (const [L, radii] of [[G, [10, 20]], [L1, [14, 24]], [L2, [14, 28]]]) {
+      const sum = integral(L);
+      for (const R of radii) components(L, darkMask(L, sum, R), seeds, img.width);
+    }
+    const visited = new Int32Array(img.width * img.height), blobs = [];
+    seeds.forEach((s, k) => {
+      const b = refine(img, G, s, visited, k + 1);
+      if (!b || b.r < img.width * VISION.MIN_RADIUS_RATIO || b.r > img.width * VISION.MAX_RADIUS_RATIO) return;
+      for (let i = 0; i < blobs.length; i++) {
+        const o = blobs[i], dd = Math.hypot(o.x - b.x, o.y - b.y);
+        if (dd < 0.7 * Math.max(o.r, b.r)) {
+          if (b.fill * b.contrast > o.fill * o.contrast) blobs[i] = b;
+          return;
+        }
+      }
+      blobs.push(b);
+    });
+    blobs.sort((a, b) => b.contrast * b.fill - a.contrast * a.fill);
+    if (blobs.length > VISION.MAX_BLOBS) blobs.length = VISION.MAX_BLOBS;
+    blobs.forEach((b, i) => { b.id = i; });
+    return { blobs, G };
+  }
+
+  /* ---------- 2) 6パターンとの照合 ---------- */
+
+  // 対角 (-1,-1)-(1,1) を基準にした格子点の集合
+  const key = pts => pts.map(p => (p[0] + 1) * 3 + p[1] + 1).sort().join('');
+  const PATTERNS = {};
+  PATTERNS[key([[-1, -1], [1, 1]])] = 2;
+  PATTERNS[key([[-1, -1], [0, 0], [1, 1]])] = 3;
+  PATTERNS[key([[-1, -1], [-1, 1], [1, -1], [1, 1]])] = 4;
+  PATTERNS[key([[-1, -1], [-1, 1], [0, 0], [1, -1], [1, 1]])] = 5;
+  PATTERNS[key([[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]])] = 6;
+  PATTERNS[key([[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]])] = 6;
+
+  // 面の座標系：画像 = o + u*e1 + v*e2
+  function toFace(F, x, y) {
+    const D = F.e1[0] * F.e2[1] - F.e1[1] * F.e2[0], dx = x - F.o[0], dy = y - F.o[1];
+    return [(dx * F.e2[1] - dy * F.e2[0]) / D, (F.e1[0] * dy - F.e1[1] * dx) / D];
+  }
+  function toImg(F, u, v) {
+    return [F.o[0] + u * F.e1[0] + v * F.e2[0], F.o[1] + u * F.e1[1] + v * F.e2[1]];
+  }
+  const frameCov = F => [F.e1[0] ** 2 + F.e2[0] ** 2, F.e1[0] * F.e1[1] + F.e2[0] * F.e2[1], F.e1[1] ** 2 + F.e2[1] ** 2];
+
+  function frameFromDiagonal(a, b, C4) { // C4 = 目の楕円（半径1）。まっすぐな面に戻して対角から格子を作る
+    const l11 = Math.sqrt(C4[0]), l21 = C4[1] / l11, l22 = Math.sqrt(Math.max(1e-9, C4[2] - l21 * l21));
+    const dx = (b.x - a.x) / 2, dy = (b.y - a.y) / 2;
+    const qx = dx / l11, qy = (dy - l21 * qx) / l22; // 対角の半分（目の半径=1）
+    const s = Math.hypot(qx, qy) / Math.SQRT2;
+    const back = (x, y) => [l11 * x, l21 * x + l22 * y];
+    return { s, F: { o: [(a.x + b.x) / 2, (a.y + b.y) / 2], e1: back((qx - qy) / 2, (qy + qx) / 2), e2: back((qx + qy) / 2, (qy - qx) / 2) } };
+  }
+
+  function fitAffine(m) { // m: [{u,v,x,y}] 最小二乗
+    const n = m.length; let su = 0, sv = 0, sx = 0, sy = 0;
+    for (const p of m) { su += p.u; sv += p.v; sx += p.x; sy += p.y; }
+    su /= n; sv /= n; sx /= n; sy /= n;
+    let a = 0, b = 0, c = 0, ux = 0, uy = 0, vx = 0, vy = 0;
+    for (const p of m) {
+      const u = p.u - su, v = p.v - sv, x = p.x - sx, y = p.y - sy;
+      a += u * u; b += u * v; c += v * v; ux += u * x; uy += u * y; vx += v * x; vy += v * y;
+    }
+    const D = a * c - b * b; if (Math.abs(D) < 1e-6) return null;
+    const e1 = [(c * ux - b * vx) / D, (c * uy - b * vy) / D], e2 = [(a * vx - b * ux) / D, (a * vy - b * uy) / D];
+    return { o: [sx - su * e1[0] - sv * e2[0], sy - su * e1[1] - sv * e2[1]], e1, e2 };
+  }
+
+  // 面の地の色がそろっているか（サイコロ同士の継ぎ目をまたぐ誤った組を見分ける）
+  function faceNoise(G, F, pips, s) {
+    const vals = [], clear = 1 / s + 0.3;
+    for (let u = -1.3; u <= 1.31; u += 0.2) for (let v = -1.3; v <= 1.31; v += 0.2) {
+      if (pips.some(p => Math.hypot(p.u - u, p.v - v) < clear)) continue;
+      const [x, y] = toImg(F, u, v), xi = Math.round(x), yi = Math.round(y);
+      if (xi < 0 || yi < 0 || xi >= G.w || yi >= G.h) { vals.push(0); continue; }
+      vals.push(G.v[yi * G.w + xi]);
+    }
+    if (!vals.length) return 0;
+    const m = median(vals); let bad = 0;
+    for (const t of vals) if (t < m * 0.82 || t > m * 1.25) bad++;
+    return bad / vals.length;
+  }
+
+  function patternCandidates(blobs, G) {
+    const best = new Map();
+    for (let i = 0; i < blobs.length; i++) for (let j = i + 1; j < blobs.length; j++) {
+      const a = blobs[i], b = blobs[j], ratio = a.r / b.r;
+      if (ratio < VISION.GROUP_SIZE[0] || ratio > VISION.GROUP_SIZE[1]) continue;
+      if (Math.hypot(a.x - b.x, a.y - b.y) > 22 * Math.max(a.r, b.r)) continue;
+      if (shapeDiff(a.C, b.C) > 1.6) continue;
+      // 形は、まわりの似た目もまとめて平均する（小さい目の測定誤差を減らす）
+      const r0 = Math.sqrt(a.r * b.r), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, rad = 0.62 * Math.hypot(a.x - b.x, a.y - b.y);
+      const near = blobs.filter(p => Math.hypot(p.x - mx, p.y - my) < rad && p.r / r0 > 0.76 && p.r / r0 < 1.32 && shapeDiff(p.C, a.C) < 1.5);
+      const M = meanCov(near.length ? near : [a, b]).map(c => c * 4 * r0 * r0);
+      let { s, F } = frameFromDiagonal(a, b, M);
+      if (s < VISION.SPACING[0] || s > VISION.SPACING[1]) continue;
+      const cand = match(blobs, G, F, s, r0);
+      if (!cand) continue;
+      const id = cand.pips.map(p => p.id).sort((x, y) => x - y).join(',');
+      const old = best.get(id);
+      if (!old || old.q < cand.q) best.set(id, cand);
+    }
+    return Array.from(best.values());
+  }
+
+  function match(blobs, G, F0, s, r0) {
+    const collect = (F, tol) => {
+      const m = [], seen = new Set();
+      for (const p of blobs) {
+        const [u, v] = toFace(F, p.x, p.y);
+        if (Math.abs(u) > VISION.SQUARE || Math.abs(v) > VISION.SQUARE) continue;
+        if (p.r < 0.5 * r0) continue;                       // 小さなゴミは無視
+        if (p.r < VISION.GROUP_SIZE[0] * r0 || p.r > VISION.GROUP_SIZE[1] * r0) return null; // 大きさ違いが混ざる面は不採用
+        const gu = Math.round(u), gv = Math.round(v), k = gu * 3 + gv;
+        if (Math.abs(gu) > 1 || Math.abs(gv) > 1 || Math.hypot(u - gu, v - gv) > tol || seen.has(k)) return null;
+        seen.add(k); m.push({ u: gu, v: gv, x: p.x, y: p.y, p });
+      }
+      return m;
+    };
+    let m = collect(F0, VISION.SNAP_TOL);
+    if (!m) return null;
+    const value = PATTERNS[key(m.map(t => [t.u, t.v]))];
+    if (!value) return null;
+    let F = F0;
+    if (value >= 4) {
+      F = fitAffine(m); if (!F) return null;
+      const again = collect(F, 0.3);
+      if (!again || again.length !== m.length) return null;
+      // 格子は正方形のはず。目の形から分かる傾きと食い違うものは不採用
+      if (shapeDiff(frameCov(F), meanCov(m.map(t => t.p))) > 1.5) return null;
+    }
+    let e = 0;
+    for (const t of m) { const [u, v] = toFace(F, t.x, t.y); e += (u - t.u) ** 2 + (v - t.v) ** 2; }
+    const resid = Math.sqrt(e / m.length);
+    if (resid > VISION.MAX_RESIDUAL) return null;
+    const pips = m.map(t => t.p), K = meanCov(pips);
+    for (const p of pips) if (shapeDiff(p.C, K) > 1.5) return null;
+    const noise = faceNoise(G, F, m, s);
+    if (noise > 0.22) return null;
+    const rs = pips.map(p => p.r), spread = Math.max(...rs) / Math.min(...rs) - 1;
+    const reds = pips.filter(p => p.red).length;
+    if (reds && reds !== pips.length) return null;          // 黒と赤が混ざる面はない
+    let q = 1 - 1.2 * resid - 1.5 * noise - 0.35 * spread;
+    q -= 0.18 * Math.abs(Math.log(s / 2.95)) / Math.log(1.3); // 普通のサイコロの間隔に近いほど良い
+    if (reds && value !== 4) q *= 0.6;                      // 赤いのはふつう1（と4）だけ
+    if (q < 0.25) return null;
+    const r = median(rs);
+    return makeFace(value, pips, F, q, K, r, s);
+  }
+
+  function makeFace(value, pips, F, q, K, r, s) {
+    const ax = axes(value >= 4 ? frameCov(F) : K);
+    return { value, pips, F, q, K: value >= 4 ? frameCov(F) : K, r, s, aspect: ax.minor / ax.major, light: median(pips.map(p => p.ringV)),
+      center: F.o.slice(), unit: Math.sqrt(Math.abs(F.e1[0] * F.e2[1] - F.e1[1] * F.e2[0])) };
+  }
+
+  /* ---------- 1の目 ---------- */
+
+  function edgeEvidence(G, b, far) { // 中心から外へ進んだとき、面のふち（明るさの段差）に当たる方向の割合
+    const l11 = Math.sqrt(4 * b.C[0]), l21 = 4 * b.C[1] / l11, l22 = Math.sqrt(Math.max(1e-6, 4 * b.C[2] - l21 * l21));
+    let hit = 0;
+    for (let a = 0; a < 24; a++) {
+      const c = Math.cos(a * Math.PI / 12), s = Math.sin(a * Math.PI / 12);
+      let prev = b.ringV;
+      for (let k = 1.7; k <= far; k += 0.15) {
+        const x = Math.round(b.x + l11 * c * k), y = Math.round(b.y + (l21 * c + l22 * s) * k);
+        if (x < 0 || y < 0 || x >= G.w || y >= G.h) break;
+        const t = G.v[y * G.w + x];
+        if (Math.abs(t - b.ringV) > Math.max(16, 0.09 * b.ringV) && Math.abs(prev - b.ringV) > Math.max(10, 0.06 * b.ringV)) { hit++; break; }
+        prev = t;
+      }
+    }
+    return hit / 24;
+  }
+
+  function oneCandidates(blobs, G, ref, pats) {
+    const out = [], red4 = new Set();
+    for (const c of pats) if (c.value === 4 && c.pips[0].red) c.pips.forEach(p => red4.add(p));
+    for (const b of blobs) {
+      const big = b.red && !red4.has(b) && (!ref || b.r > 0.8 * ref.r);
+      if (ref && b.red && b.r > VISION.RED_ONE_MAX * ref.r) continue;
+      // 1は、ほかのサイコロと地の明るさが近いときだけ。黒い1は、ほかの目と組になり得るなら採用しない
+      if (ref && (b.ringV < (b.red ? 0.35 : 0.6) * ref.ringV || (!b.red && b.ringV > 1.7 * ref.ringV))) continue;
+      if (!b.red && pats.some(c => c.q > 0.5 && c.pips.includes(b))) continue;
+      // 黒い1点のすぐ近く（1個分の範囲）に、どの面にも入らない同じような目があれば、読めなかった面の一部かもしれない
+      if (!b.red && blobs.some(p => p !== b && p.r > 0.7 * b.r && p.r < 1.4 * b.r && shapeDiff(p.C, b.C) < 1.3 &&
+        Math.hypot(p.x - b.x, p.y - b.y) < 9.5 * b.r && !pats.some(c => c.q > 0.5 && c.pips.includes(p)))) continue;
+      if (ref && !b.red && (b.r < VISION.GLOBAL_SIZE[0] * ref.r || b.r > VISION.GLOBAL_SIZE[1] * ref.r)) continue;
+      const half = big ? 2.9 : 5.3;                         // 面の半分 ÷ 目の半径
+      if (blobs.some(p => p !== b && p.r > 0.5 * b.r * (big ? 0.6 : 1) &&
+        0.5 * Math.sqrt(Math.max(0, quad(b, p))) < half * 0.82)) continue;
+      const ev = edgeEvidence(G, b, half * 1.35);
+      let q;
+      if (b.red) q = (big ? 0.7 : 0.5) + 0.25 * ev;
+      else { if (ev < 0.8) continue; q = 0.5 * ev; } // 日本のサイコロの1は赤。黒い1点は、面のふちがほぼ全周に見えるときだけ
+      if (b.fill < 0.9) q *= 0.8;
+      const l11 = Math.sqrt(4 * b.C[0]), l21 = 4 * b.C[1] / l11, l22 = Math.sqrt(Math.max(1e-6, 4 * b.C[2] - l21 * l21));
+      const g = half / VISION.HALF;
+      const F = { o: [b.x, b.y], e1: [l11 * g, l21 * g], e2: [0, l22 * g] };
+      out.push(makeFace(1, [b], F, q, b.C.map(c => c / (b.r * b.r)), b.r, g));
+    }
+    return out;
+  }
+  function quad(b, p) { // b の楕円で測った距離の2乗
+    const dx = p.x - b.x, dy = p.y - b.y, D = det(b.C);
+    return (b.C[2] * dx * dx - 2 * b.C[1] * dx * dy + b.C[0] * dy * dy) / D;
+  }
+
+  /* ---------- 3) 面の組み合わせを選ぶ ---------- */
+
+  function overlap(A, B) {
+    if (A.pips.some(p => B.pips.includes(p))) return true;
+    if (Math.hypot(A.center[0] - B.center[0], A.center[1] - B.center[1]) > 6 * Math.max(A.unit, B.unit)) return false;
+    const inside = (P, Q) => {
+      for (let u = -1.25; u <= 1.25; u += 0.25) for (let v = -1.25; v <= 1.25; v += 0.25) {
+        if (P.value === 1 && Math.hypot(u, v) > 1.25) continue; // 1は向きが分からないので円で見る
+        const [x, y] = toImg(P.F, u, v), [a, b] = toFace(Q.F, x, y);
+        if (Q.value === 1 ? Math.hypot(a, b) < 1.25 : Math.abs(a) < 1.25 && Math.abs(b) < 1.25) return true;
+      }
+      return false;
+    };
+    return inside(A, B) || inside(B, A);
+  }
+  const worth = c => c.value * c.q;
+
+  function choose(cands) {
+    cands = cands.slice().sort((a, b) => worth(b) - worth(a)).slice(0, 26);
+    const n = cands.length, clash = cands.map(a => cands.map(b => a !== b && overlap(a, b)));
+    const rest = new Array(n + 1).fill(0);
+    for (let i = n - 1; i >= 0; i--) rest[i] = rest[i + 1] + worth(cands[i]);
+    let bestV = -1, best = [], steps = 0;
+    (function dfs(i, cur, val) {
+      if (val > bestV) { bestV = val; best = cur.slice(); }
+      if (i >= n || val + rest[i] <= bestV || ++steps > 20000) return;
+      if (!cur.some(k => clash[k][i])) { cur.push(i); dfs(i + 1, cur, val + worth(cands[i])); cur.pop(); }
+      dfs(i + 1, cur, val);
+    })(0, [], 0);
+    return best.map(i => cands[i]);
+  }
+
+  /* ---------- 4) 側面・余りの仕分け ---------- */
+
+  // 面 f を上面とするサイコロの「側面が写る範囲」に点があるか。
+  // 面のつぶれ方から撮影角度が分かるので、上面の四角を画面の下方向へ平行移動した範囲になる。
+  function inSideArea(f, x, y) {
+    const m = (f.K[0] + f.K[2]) / 2, d = Math.sqrt(Math.max(0, m * m - det(f.K)));
+    const lMin = Math.max(1e-9, m - d), lMax = m + d, cosEl = Math.sqrt(Math.max(0, 1 - lMin / lMax));
+    let dx = f.K[1], dy = lMin - f.K[0];                    // つぶれている方向
+    if (Math.abs(dx) + Math.abs(dy) < 1e-9) { dx = 0; dy = 1; }
+    const l = Math.hypot(dx, dy); dx /= l; dy /= l;
+    if (dy < 0) { dx = -dx; dy = -dy; }
+    const H = 2 * VISION.HALF * f.unit / Math.sqrt(Math.sqrt(lMin / lMax)) * cosEl * 1.1;
+    for (let k = 1; k <= 12; k++) {
+      const [u, v] = toFace(f.F, x - dx * H * k / 12, y - dy * H * k / 12);
+      if (Math.abs(u) < 2.05 && Math.abs(v) < 2.05) return true;
+    }
+    return false;
+  }
+
+  function dropSides(faces) {
+    // ほかの面の側面エリアにあり、形も違う面は側面
+    let keep = faces.filter(f => !faces.some(t => t !== f && shapeDiff(t.K, f.K) > 1.14 && f.aspect < t.aspect * 1.12 && inSideArea(t, f.center[0], f.center[1])));
+    const sorted = keep.slice().sort((a, b) => b.aspect - a.aspect); keep = [];
+    for (const f of sorted) {
+      if (keep.some(k => Math.hypot(k.center[0] - f.center[0], k.center[1] - f.center[1]) < 4.3 * Math.max(k.unit, f.unit) && shapeDiff(k.K, f.K) > 1.25)) continue;
+      keep.push(f);
+    }
+    if (keep.length < 2) return keep;
+    const lead = keep.slice().sort((a, b) => worth(b) * b.aspect - worth(a) * a.aspect)[0];
+    return keep.filter(f => f === lead || shapeDiff(f.K, lead.K) < (Math.min(f.r, lead.r) < 5 ? 1.45 : VISION.SIDE_SHAPE));
+  }
+
+  function analyze(img) {
+    const { blobs, G } = findPips(img);
+    const pats = patternCandidates(blobs, G);
+    // 全体の大きさの基準：よく合ったパターンの目の大きさ
+    let ref = null;
+    const base = pats.filter(c => !c.pips[0].red || c.value === 4); // 赤い1が2個並ぶと「2」に見えるので基準にしない
+    if (base.length) {
+      const top = base.reduce((a, b) => (worth(b) * b.aspect > worth(a) * a.aspect ? b : a));
+      ref = { r: top.r, ringV: median(top.pips.map(p => p.ringV)) };
+    }
+    const inRange = f => !ref || (f.r >= VISION.GLOBAL_SIZE[0] * ref.r && f.r <= VISION.GLOBAL_SIZE[1] * ref.r);
+    const cands = pats.filter(inRange).concat(oneCandidates(blobs, G, ref, pats));
+    // 上面らしい面の側面エリアにある、明らかにつぶれた面は先に外す（側面が上面に競り勝たないように）
+    // 真横に近い角度では形で区別できないので、明るさも使う（側面は上面より暗く写る）
+    const tops = cands.filter(f => !cands.some(t => t !== f && t.q > 0.5 && inSideArea(t, f.center[0], f.center[1]) &&
+      ((t.aspect > 1.25 * f.aspect && shapeDiff(t.K, f.K) > 1.25) || (t.light > 1.18 * f.light && t.center[1] < f.center[1]))));
+    let faces = dropSides(choose(tops));
+
+    const used = new Set(); faces.forEach(f => f.pips.forEach(p => used.add(p)));
+    const lead = faces.length ? faces.reduce((a, b) => (worth(b) > worth(a) ? b : a)) : null;
+    const left = [], dim = [];
+    for (const p of blobs) {
+      if (used.has(p)) continue;
+      if (!lead) { left.push(p); continue; }
+      const near = faces.reduce((a, b) => (dist(p, a) < dist(p, b) ? a : b));
+      const rr = near.value === 1 && near.pips[0].red ? near.r / 1.9 : near.r;
+      if (p.r < 0.7 * rr || p.r > (p.red ? VISION.RED_ONE_MAX : 1.5) * rr) continue;
+      if (shapeDiff(p.C, near.K) > 1.35) continue;          // 側面
+      if (p.ringV < 0.6 * near.pips[0].ringV) { dim.push(p); continue; } // 地がずっと暗い：影の中の面かもしれない（まとまっていれば「？」）
+      const [u, v] = toFace(near.F, p.x, p.y), m = Math.max(Math.abs(u), Math.abs(v));
+      if (m > 1.5 && m < 3.2 && p.r < 0.86 * rr) continue;  // すぐ隣の、ひとまわり小さい目＝側面
+      if (p.contrast < 0.75 * lead.pips[0].contrast) continue;
+      left.push(p);
+    }
+    // 余った目が面のすぐそばにあれば、その面も確定しない
+    const bad = new Set();
+    for (const p of left) for (const f of faces) {
+      const [u, v] = toFace(f.F, p.x, p.y);
+      if (Math.abs(u) < 2.3 && Math.abs(v) < 2.3) bad.add(f);
+    }
+    faces = faces.filter(f => { if (bad.has(f)) { f.pips.forEach(p => left.push(p)); return false; } return true; });
+
+    // 余りをまとめて「?」グループに
+    const unknown = cluster(left).filter(g => {
+      if (!lead) return g.length >= 2;
+      if (g.length === 1 && faces.length >= 2) return false; // 2個とも読めているときの、ぽつんと1点はゴミ
+      const K = meanCov(g), side = t => shapeDiff(t.K, K) > 1.12 && g.filter(p => inSideArea(t, p.x, p.y)).length >= 0.6 * g.length;
+      return !faces.some(side);
+    }).concat(cluster(dim).filter(g => g.length >= 2));
+    const claimed = new Set(); faces.forEach(f => f.pips.forEach(p => claimed.add(p)));
+    unknown.forEach(g => g.forEach(p => claimed.add(p)));
+    return {
+      width: img.width, height: img.height,
+      dice: faces.map(f => ({
+        value: f.value, score: f.q, center: f.center, size: 2 * VISION.HALF * f.unit, pips: f.pips,
+        quad: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(c => toImg(f.F, c[0] * VISION.HALF, c[1] * VISION.HALF))
+      })).sort((a, b) => a.value - b.value),
+      unknown: unknown.map(g => {
+        const pad = 2.5 * median(g.map(p => p.r));
+        const x0 = Math.min(...g.map(p => p.x)) - pad, y0 = Math.min(...g.map(p => p.y)) - pad;
+        return { pips: g, box: [x0, y0, Math.max(...g.map(p => p.x)) + pad - x0, Math.max(...g.map(p => p.y)) + pad - y0] };
+      }),
+      ignored: blobs.filter(p => !claimed.has(p)),
+      blobs
+    };
+  }
+  function dist(p, f) { return Math.hypot(p.x - f.center[0], p.y - f.center[1]); }
+
+  function cluster(pips) {
+    const groups = [], left = new Set(pips);
+    while (left.size) {
+      const g = [left.values().next().value]; left.delete(g[0]);
+      for (let i = 0; i < g.length; i++) for (const p of Array.from(left)) {
+        if (Math.hypot(p.x - g[i].x, p.y - g[i].y) < 7 * Math.max(p.r, g[i].r)) { g.push(p); left.delete(p); }
+      }
+      groups.push(g);
+    }
+    return groups;
+  }
+
+  /* ---------- 映像の切り抜き（object-fit: cover）と座標 ---------- */
+  // 表示枠いっぱいに切り抜いたとき、映像のどの範囲が見えているか。
+  // 解析も「見えている範囲」だけを使うので、解析座標→表示座標は単純な拡大だけで済む。
+  function coverCrop(videoW, videoH, boxW, boxH) {
+    const scale = Math.max(boxW / videoW, boxH / videoH), sw = boxW / scale, sh = boxH / scale;
+    return { sx: (videoW - sw) / 2, sy: (videoH - sh) / 2, sw, sh };
+  }
+
+  /* ---------- 複数回の判定の多数決 ---------- */
+  function readingKey(r) {
+    return r.dice.map(d => d.value).sort().join(',') + '|' + r.unknown.length;
+  }
+  class Vote {
+    constructor(size, need) { this.size = size; this.need = need; this.list = []; }
+    reset() { this.list = []; }
+    push(reading) { // 決まったら最新の該当結果を返す
+      this.list.push({ key: readingKey(reading), reading });
+      if (this.list.length > this.size) this.list.shift();
+      const count = {};
+      for (const e of this.list) count[e.key] = (count[e.key] || 0) + 1;
+      let k = null;
+      for (const c in count) if (count[c] >= this.need && (k === null || count[c] > count[k])) k = c;
+      if (k === null) return null;
+      for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].key === k) return { reading: this.list[i].reading, votes: count[k], total: this.list.length };
+      return null;
+    }
+  }
+
+  root.DiceVision = { VISION, analyze, coverCrop, Vote, readingKey };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
