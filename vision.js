@@ -27,8 +27,8 @@
     MAX_INSIDE: 0.66,       // 目の明るさ ÷ 周りの明るさ の上限
     RING_OK: 13,            // 周囲16方向のうち明るくないといけない数
     GROUP_SIZE: [0.76, 1.32], // グループ内の目の大きさ（半径比）
-    GLOBAL_SIZE: [0.36, 2.8], // 画像全体での目の大きさ（基準との半径比。大小2倍のサイコロ混在まで想定）
-    RED_ONE_MAX: 6.5,       // 赤い1の目だけはここまで大きくてよい（日本の1は黒い目の約3倍。大小1.5〜2倍の混在でも落とさない）
+    GLOBAL_SIZE: [0.6, 1.7],  // 画像全体での目の大きさ（基準との半径比）。同じ大きさのサイコロ3個が前提なので強めに効かせる（遠近・傾きの差の分だけ許す）
+    RED_ONE_MAX: 4.6,       // 赤い1の目だけはここまで大きくてよい（日本の1は黒い目の約2.5〜3倍）
     SPACING: [2.1, 4.4],    // 格子の間隔 ÷ 目の半径
     SNAP_TOL: 0.42,         // 格子点からのずれの許容（格子の間隔を1とする）
     MAX_RESIDUAL: 0.17,     // 当てはめ後のずれの許容
@@ -679,6 +679,20 @@
       const K = meanCov(real), r = median(real.map(p => p.r)), cx = real.reduce((a, p) => a + p.x, 0) / real.length, cy = real.reduce((a, p) => a + p.y, 0) / real.length;
       return all.some(p => !claimed.has(p) && !p.red && Math.hypot(p.x - cx, p.y - cy) < 7 * r && p.r > 0.8 * r && p.r < 1.25 * r && shapeDiff(p.C, K.map(c => c * p.r * p.r)) < 1.15);
     };
+    // 乗り上げ・重なりの疑い（第7弾）：安定昇格（目の数だけ）では決めず、パターン一致が取れたときだけ緑にする
+    //  - 大きな赤い丸が2つ以上：赤い1のサイコロは赤い目が1つだけなので、別々のサイコロの1が1つにまとまっている
+    //  - 黒い目1つだけ：日本のサイコロの1は赤。黒い1点は、乗り上げられて目が1つだけ見えている面や、ゴミのことが多い
+    //  - 面の傾き（目のつぶれ方）が、決まった面と大きく違う：大きく傾いた面・乗り上げた面
+    //  - 決まった面のすぐ内側にかかっている：上に乗ったサイコロに一部が隠れた面
+    const blackR = median(faces.filter(f => !redOne(f)).map(f => f.r)) || 0, leadK = faces.length ? faces.reduce((a, b) => (worth(b) * b.aspect > worth(a) * a.aspect ? b : a)).K : null;
+    const stackedOf = g => {
+      const real = g.filter(p => !p.empty); if (!real.length) return false;
+      const bigRed = real.filter(p => p.red && (!blackR || p.r > 1.6 * blackR));
+      if (bigRed.length >= 2) return true;
+      if (real.length === 1 && !real[0].red) return true;
+      if (leadK && real.length >= 2 && shapeDiff(meanCov(real), leadK) > 1.25) return true;
+      return real.some(p => faces.some(f => { const [u, v] = toFace(f.F, p.x, p.y); return f.value === 1 ? Math.hypot(u, v) < 1.15 * VISION.HALF : Math.max(Math.abs(u), Math.abs(v)) < 1.15 * VISION.HALF; }));
+    };
     return {
       width: img.width, height: img.height,
       dice: faces.map(f => ({
@@ -690,7 +704,7 @@
         const x0 = Math.min(...g.map(p => p.x)) - pad, y0 = Math.min(...g.map(p => p.y)) - pad;
         // multi: 2個以上が入っているはずのまとまり / edge: 画像のふちで切れているかもしれない（どちらも安定昇格しない）
         return { pips: g.filter(p => !p.empty), box: [x0, y0, Math.max(...g.map(p => p.x)) + pad - x0, Math.max(...g.map(p => p.y)) + pad - y0],
-          multi: multi || undefined, edge: edgeOf(g) || undefined, partial: partialOf(g) || undefined };
+          multi: multi || undefined, edge: edgeOf(g) || undefined, partial: partialOf(g) || undefined, stacked: stackedOf(g) || undefined };
       }),
       ignored: all.filter(p => !claimed.has(p)),
       hints: H.map(h => ({ x: h.x, y: h.y, R: h.R })),
@@ -798,7 +812,7 @@
       const o = this.o, next = [], promoted = [];
       for (const g of reading.unknown) {
         const n = g.pips.length;
-        if (n < 1 || n > 6 || g.multi || g.edge || g.partial) continue; // 2個以上のまとまり・ふちで切れた・目を取りこぼしている疑いのものは昇格しない
+        if (n < 1 || n > 6 || g.multi || g.edge || g.partial || g.stacked) continue; // 2個以上のまとまり・ふちで切れた・目を取りこぼしている・乗り上げ／重なりの疑いのものは昇格しない
         const rs = g.pips.map(p => p.r);
         if (Math.max(...rs) / Math.min(...rs) > o.SIZE_SPREAD) continue;
         if (n >= 2) {

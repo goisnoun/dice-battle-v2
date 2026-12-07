@@ -45,10 +45,6 @@
     std('斜め45度・離れた2個', 1, R => ({ el: 45 })),
     std('斜め65度・くっつき', 2, R => ({ el: 65 }), (R) => ({ touch: R() < 0.5 ? 'flush' : 'corner' })),
     std('斜め55度・くっつき', 2, R => ({ el: 55 }), (R) => ({ touch: R() < 0.5 ? 'flush' : 'corner' })),
-    std('大小混在 1.5倍・離れた', 2, { dist: 18 }, { half2: 1.5 }),
-    std('大小混在 1.5倍・くっつき', 2, { dist: 18 }, (R) => ({ half2: 1.5, touch: R() < 0.5 ? 'flush' : 'corner' })),
-    std('大小混在 2倍・離れた', 1, { dist: 21 }, { half2: 2 }),
-    std('大小混在 1.5倍・斜め60度くっつき', 1, { dist: 18, el: 60 }, (R) => ({ half2: 1.5, touch: R() < 0.5 ? 'flush' : 'corner' })),
     std('小さく写る（1辺 約55px）', 1, { dist: 33 }),
     std('かなり小さい（1辺 約36px）', 1, { dist: 50 }),
     std('大きく写る（くっつき）', 1, { dist: 8.5 }, { touch: 'flush' }),
@@ -73,7 +69,6 @@
     tapGroup('くっつき 角と面', 2, {}, { touch: 'corner' }),
     tapGroup('斜め55度くっつき', 2, { el: 55 }, TOUCH),
     tapGroup('斜め45度くっつき', 2, { el: 45 }, TOUCH),
-    tapGroup('大小1.5倍＋斜め60度くっつき', 2, { dist: 18, el: 60 }, R => ({ half2: 1.5, touch: R() < 0.5 ? 'flush' : 'corner' })),
     tapGroup('手の影＋くっつき', 2, { handShadow: { at: 0.3, k: 0.5 } }, TOUCH),
     tapGroup('目の位置が不ぞろい（±0.07）くっつき', 2, { pipJitter: 0.07 }, TOUCH),
     tapGroup('目の位置が不ぞろい（±0.10）くっつき', 2, { pipJitter: 0.10 }, TOUCH),
@@ -108,12 +103,11 @@
     redGroup('1と6', [1, 6], 40),
     redGroup('1と2', [1, 2], 40),
     redGroup('くっついた1と4', [1, 4], 40, {}, TOUCH14),
-    redGroup('大小混在の1と5（2個目が1.5倍）', [1, 5], 40, { dist: 20 }, { half2: 1.5 }),
     redGroup('1と5・目の位置が不ぞろい', [1, 5], 40, JIT),
     redGroup('1と6・目の位置が不ぞろい', [1, 6], 40, JIT),
     redGroup('1と2・目の位置が不ぞろい', [1, 2], 40, JIT),
-    redGroup('くっついた1と4・目の位置が不ぞろい', [1, 4], 40, JIT, TOUCH14),
-    redGroup('大小混在の1と5・目の位置が不ぞろい', [1, 5], 40, R => Object.assign({ dist: 20 }, JIT(R)), { half2: 1.5 })
+    redGroup('くっついた1と4・目の位置が不ぞろい', [1, 4], 40, JIT, TOUCH14)
+    // 第7弾：サイズ違いのサイコロを混ぜる遊び方は想定しないので、大小混在のグループ（2個の4つ・タップ1つ・赤い1の2つ）は廃止
   ];
   root.Cases = { GROUPS, NEG, TAP, RED };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

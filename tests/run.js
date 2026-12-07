@@ -71,11 +71,12 @@ function run(g, neg) {
   if (only) notes.forEach(s => print('    ' + s));
   else notes.filter(s => s[0] === '★' || s.includes('→昇格ありwrong')).forEach(s => print('    ' + s));
 }
-// 0〜51：2個の旧グループ（土台の読み取りが落ちていないかの確認。count: 2 で読む）、52〜：3個（チンチロ）
+// 前半：2個の旧グループ（土台の読み取りが落ちていないかの確認。count: 2 で読む）、後半：3個（チンチロ）。境目は -- -2 で出る
 const two = g => Object.assign(g, { name: '【2個】' + g.name, count: 2 });
 const ALL = Cases.GROUPS.map(g => [two(g), false]).concat(Cases.NEG.map(g => [two(g), true]), Cases.TAP.map(g => [two(g), false]), (Cases.RED || []).map(g => [two(g), false]),
   Cases3.GROUPS3.map(g => [g, false]), Cases3.NEG3.map(g => [g, true]), Cases3.TAP3.map(g => [g, false]));
 if (only && only[0] === -1) { print(ALL.length); quit(); }   // -- -1：グループの数だけ出す
+if (only && only[0] === -2) { print(ALL.findIndex(([g]) => g.count === 3)); quit(); } // -- -2：3個のグループの最初の番号
 ALL.forEach(([g, neg], k) => { if (!only || only.includes(k)) { N = g.count || 2; run(g, neg); } });
 print(`合計 ${T.n}枚: 期待どおり ${T.ok} / 読めず(安全) ${T.safe} / 誤読 ${T.wrong}  ｜安定昇格あり: 期待どおり ${P.ok} / 読めず ${P.safe} / 誤読 ${P.wrong}   解析 平均 ${(time / T.n * 1000).toFixed(1)}ms`);
 if (HOLD_CMP) print(`揺れ合計 ${HC[500].ok} ${HC[500].safe} ${HC[500].wrong} ${HC[300].ok} ${HC[300].safe} ${HC[300].wrong}`);

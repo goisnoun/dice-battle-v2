@@ -4,7 +4,7 @@ load('rules.js'); load('vision.js');
 let fail = 0, n = 0;
 function eq(name, got, want) { n++; const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; print('NG ' + name + ': ' + g + ' != ' + w); } }
 const { calcDamage, formula, yaku } = DiceRules;
-const Y = d => yaku(d).id, D = (d, big) => calcDamage(d, big).damage;
+const Y = d => yaku(d).id, D = d => calcDamage(d).damage;
 eq('ピンゾロ', [Y([1, 1, 1]), D([1, 1, 1])], ['pinzoro', 15]);
 eq('ゾロ目', [Y([4, 4, 4]), D([4, 4, 4])], ['zorome', 36]);
 eq('シゴロ（順不同）', [Y([6, 4, 5]), D([6, 4, 5])], ['shigoro', 30]);
@@ -14,13 +14,25 @@ eq('目あり：ペアが大きい', [yaku([6, 6, 1]).me, D([6, 6, 1])], [1, 14]
 eq('役なし', [Y([1, 3, 6]), D([1, 3, 6])], ['none', 10]);
 eq('1・1・2は目あり', Y([1, 2, 1]), 'me');
 eq('4・5・5はシゴロではない', Y([4, 5, 5]), 'me');
-eq('大きいサイコロ×2：合計に反映', D([3, 2, 6], 0), 6 + 2 + 6 + 2);
-eq('大きいサイコロ×2：役もその目で（2が4になってシゴロ）', [calcDamage([2, 5, 6], 0).yaku.id, D([2, 5, 6], 0)], ['shigoro', 30]);
-eq('大きいサイコロ×2：なし', D([3, 2, 6], -1), 11);
 eq('内訳 シゴロ', formula(calcDamage([4, 5, 6])), 'シゴロ！ 合計15 ×2 ＝ 30ダメージ');
 eq('内訳 目あり', formula(calcDamage([2, 2, 5])), '目あり（5の目）！ 合計9 ＋ 目5 ＝ 14ダメージ');
 eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 合計6 ×0.5 ＝ 3ダメージ（半減）');
 eq('内訳 役なし', formula(calcDamage([1, 3, 6])), '役なし 合計10 ＝ 10ダメージ');
+// 役 → モンスター（対応表から引く）
+const { summon, MONSTERS } = DiceRules, S = (d, r) => summon(yaku(d), r);
+eq('ピンゾロ→ゴチサマ', [S([1, 1, 1]).name, S([1, 1, 1]).text], ['ゴチサマ', 'ゴチサマ あらわる！']);
+eq('ゾロ目は目ごと', [2, 3, 4, 5, 6].map(v => S([v, v, v]).name), ['ニヤニヤドン', 'サンサンバード', 'ダンマリン', 'ニョーウイング', 'ロクロック']);
+eq('ゾロ目の文言', S([6, 6, 6]).text, 'ロクロック召喚！');
+eq('シゴロ→ジマンダー', S([5, 4, 6]).text, 'ジマンダー召喚！');
+eq('目ありは目の数ごと', [[2, 2, 1], [1, 1, 2], [1, 1, 3], [1, 1, 4], [1, 1, 5], [1, 1, 6]].map(d => S(d).name), ['なんパンダ', 'ダジャレっクス', 'ミツメタイガー', 'ヨイショマン', 'ゴマスリーヌ', 'ベタベター']);
+eq('ヒフミ→スヤスーヤン', S([3, 2, 1]).text, 'スヤスーヤンが眠ってしまった…');
+eq('役なしは5体からランダム', [0, 0.25, 0.5, 0.75, 0.999].map(r => S([1, 3, 6], r).name), ['カラオケン', 'タイムリザード', 'ヨッパライオン', 'ムチャブリ', 'クライング']);
+eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあらわれた…');
+{ // 仮レギュラー19体がそろっていて、重複がない
+  const names = []; for (const k in MONSTERS) { const m = MONSTERS[k]; if (m.name) names.push(m.name); for (const t of ['byFace', 'byMe']) if (m[t]) for (const v in m[t]) names.push(m[t][v]); if (m.list) names.push(...m.list); }
+  eq('モンスターは19体・重複なし', [names.length, new Set(names).size], [19, 19]);
+  eq('「チロモン」が文言に無い', JSON.stringify(MONSTERS).includes('チロモン'), false);
+}
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
 eq('縦長映像→横枠', coverCrop(1080, 1920, 1000, 500), { sx: 0, sy: 690, sw: 1080, sh: 540 });

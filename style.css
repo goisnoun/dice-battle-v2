@@ -136,9 +136,6 @@ h1 small { font-size: .5em; color: var(--sub); }
 .chip-row button.one { color: #d11; }
 .chip-row button.guess { border-color: #ff9f1c; box-shadow: 0 0 0 2px #ff9f1c; }
 .chip-row button.guess::after { content: '★'; font-size: 10px; vertical-align: super; color: #ff9f1c; }
-.fix-big { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--sub); }
-.fix-big label { display: inline-flex; gap: 3px; align-items: center; color: inherit; }
-sup.big { color: #ffb000; font-size: .5em; margin-left: 1px; }
 .cutin-band small { display: block; transform: skewY(6deg); font-size: clamp(16px, 4vw, 28px); font-weight: 800; margin-top: 4px; text-shadow: 0 2px 0 #7a1010, 0 0 8px #000; }
 .cutin.hifumi .cutin-band { background: linear-gradient(90deg, #4b5563, #94a3b8); }
 .cutin.hifumi .cutin-band span, .cutin.hifumi .cutin-band small { text-shadow: 0 2px 0 #1f2937; }
@@ -147,3 +144,5 @@ sup.big { color: #ffb000; font-size: .5em; margin-left: 1px; }
 .cutin.pinzoro .cutin-band { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); animation-duration: 2.4s; padding: 28px 0; }
 .cutin.pinzoro .cutin-band span { font-size: clamp(36px, 10vw, 80px); color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
 .cutin.pinzoro .cutin-band small { color: #7a1010; text-shadow: 0 2px 0 #fff; }
+.cutin.none .cutin-band { background: linear-gradient(90deg, #6b7280, #a8a29e); padding: 12px 0; }
+.cutin.none .cutin-band span { font-size: clamp(22px, 5vw, 40px); }

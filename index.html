@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -27,14 +27,14 @@
 <section id="screen-start" class="screen">
   <div class="start-box">
     <h1>🎲 チンチロモンスター</h1>
-    <p class="lead">お椀でサイコロ3個を振って、出た役でモンスターを召喚して戦おう！</p>
+    <p class="lead">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
     <ul class="rule-mini">
       <li>HPは2人とも <b>50</b>。ダメージ ＝ 合計 × 役</li>
       <li>ピンゾロ（1・1・1）<b>×5</b>　ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
       <li>目あり（ペア＋1個）：合計 ＋ 残りの目</li>
       <li>ヒフミ（1・2・3）は <b>×0.5</b>…</li>
     </ul>
-    <label class="switch-row"><input type="checkbox" id="opt-big"> <span>オプション：大きいサイコロ×2<br><small>大きさの違うサイコロがあるとき、いちばん大きいサイコロの目を2倍にする（役もその目で判定）</small></span></label>
+    <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
     <button id="btn-howto" class="btn">📖 遊び方・撮影のコツ</button>
     <p class="small">1台のスマホ／タブレットを交代で使う、2人対戦です。</p>
@@ -113,7 +113,6 @@
     <div class="fix-row"><span>1個目</span><div class="pick" data-slot="0"></div></div>
     <div class="fix-row"><span>2個目</span><div class="pick" data-slot="1"></div></div>
     <div class="fix-row"><span>3個目</span><div class="pick" data-slot="2"></div></div>
-    <div id="fix-big" class="fix-big" hidden>大きいサイコロ（×2）：<label><input type="radio" name="big" value="-1" checked>なし</label><label><input type="radio" name="big" value="0">1個目</label><label><input type="radio" name="big" value="1">2個目</label><label><input type="radio" name="big" value="2">3個目</label></div>
     <div id="fix-calc" class="read-calc"></div>
     <div class="buttons">
       <button id="fix-ok" class="btn primary" disabled>⚔️ この目で攻撃</button>
@@ -127,7 +126,6 @@
   <div class="sheet">
     <h2>メニュー</h2>
     <button id="menu-howto" class="btn">📖 遊び方・撮影のコツ</button>
-    <label class="switch-row"><input type="checkbox" id="menu-big"> <span>大きいサイコロ×2</span></label>
     <button id="menu-camera" class="btn">📷 カメラを再起動</button>
     <button id="menu-quit" class="btn">🏳️ 対戦をやめてトップへ</button>
     <button id="menu-close" class="btn primary">閉じる</button>
@@ -147,23 +145,25 @@
       <li>違っていたら <b>「🔄 読み取り直す」</b>。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
       <li>相手に端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
-    <h3>ダメージの計算（出目の合計 × 役）</h3>
+    <h3>ダメージの計算（出目の合計 × 役）と召喚されるチンチロモンスター</h3>
     <ul>
-      <li><b>ピンゾロ</b>（1・1・1）：×5　超必殺技！伝説のモンスターがあらわれる</li>
+      <li><b>ピンゾロ</b>（1・1・1）：×5　超必殺技！</li>
       <li><b>ゾロ目</b>（3つ同じ目）：×3</li>
       <li><b>シゴロ</b>（4・5・6）：×2</li>
       <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
       <li><b>役なし</b>：×1</li>
       <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）</li>
-      <li>オプション「大きいサイコロ×2」：いちばん大きいサイコロの目を2倍にして、役もその目で判定</li>
     </ul>
+    <!-- 役ごとのモンスター名は rules.js の対応表から app.js が書き込む（名前をここに直書きしない） -->
+    <ul id="howto-monsters" class="small"></ul>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
       <li>お椀の<b>真上から</b>のぞきこむように映す。斜めだと、お椀のふちでサイコロが隠れたり、ふちの影が落ちたりする</li>
       <li><b>3個とも画面に入れる</b>。サイコロが画面のはしで切れていると、その1個は決めない</li>
       <li>お椀のふちの<b>影がサイコロにかからない</b>向きから。影の境目にかかったサイコロは読めないことがある</li>
       <li>サイコロを<b>大きめに</b>写す（1個が画面の幅の1/8以上）。遠いと6の目がくっついて見える</li>
-      <li>壁に寄りかかって傾いたサイコロ、ほかのサイコロに乗り上げたサイコロは読めないことがある。そのときは振り直すか、目の数のボタンで決めて</li>
+      <li><b>サイコロが大きく傾いていたら、置き直してから映してね</b>（お椀の壁に寄りかかったサイコロは読めないことがある）</li>
+      <li>ほかのサイコロに乗り上げたサイコロも読めないことがある。そのときは振り直すか、目の数のボタンで決めて</li>
       <li>白い面が見えにくい<b>白いお椀より、色の濃いお椀</b>の方が読みやすい</li>
     </ul>
     <h3>画面の見方</h3>
@@ -178,8 +178,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=11"></script>
-<script src="vision.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="rules.js?v=12"></script>
+<script src="vision.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

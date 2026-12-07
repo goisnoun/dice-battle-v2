@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const { MAX_HP, DICE, calcDamage, formula, SUMMON } = window.DiceRules;
+  const { MAX_HP, DICE, TITLE, calcDamage, formula, summon, MONSTERS } = window.DiceRules;
   const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
@@ -16,7 +16,6 @@
   const stab = new Stabilizer(); // オレンジ「？」でも目の数が0.5秒変わらなければ緑に昇格（フォールバック）
   const NAMES = ['あなた', '相手'];
   const ICON = ['🔵', '🔴'];
-  const BIG_RATIO = 1.25;        // 「大きいサイコロ×2」：いちばん大きいサイコロが、いちばん小さいもののこれ以上（1辺の長さ）なら2倍にする
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
   const $ = id => document.getElementById(id);
 
@@ -28,7 +27,6 @@
 
   /* ---------- 状態 ---------- */
   const game = { hp: [MAX_HP, MAX_HP], last: [null, null], turn: 0, turns: 0, busy: false, over: false };
-  const opt = { big: false };   // 設定：大きいサイコロ×2
   let held = null;            // 目の数チップで決めている途中の読み取り（そのときの読み取りを止めて、「？」に数を入れていく）
   let stable = null;          // 多数決で確定した読み取り
   let confirmed = null;       // 確認中の読み取り（3個とも緑で確定した瞬間に固定。「合ってますか？」の対象）
@@ -81,7 +79,7 @@
     const t = game.turn;
     const el = $('turn');
     el.classList.toggle('foe', t === 1);
-    el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀でサイコロを${DICE}個振って映してね<br><small>役が出たらモンスター召喚！${opt.big ? '（大きいサイコロ×2 ルール）' : ''}</small>`;
+    el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀でサイコロを${DICE}個振って映してね<br><small>役が出たら${TITLE}を召喚！</small>`;
     renderStatus();
     renderRead();
   }
@@ -129,10 +127,10 @@
     $('hint-tap').hidden = true;
     if (confirmed) {
       // 確認状態：読み取った目を大きく出して「合ってますか？」
-      const read = confirmed.dice.map(d => d.value), res = calcDamage(read, bigIndex(confirmed.dice));
+      const read = confirmed.dice.map(d => d.value), res = calcDamage(read);
       const promoted = confirmed.dice.some(d => d.promoted);
       box.classList.remove('bad'); box.classList.add('confirm');
-      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map((d, i) => FACE[d.value] + d.value + (i === res.big ? '<sup class="big">×2</sup>' : '') + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '') + (d.manual ? '<sup class="pm" title="目の数ボタンで決めた">👆</sup>' : '')).join(' と ')}</span><span class="ask">合ってますか？</span>`;
+      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map((d, i) => FACE[d.value] + d.value + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '') + (d.manual ? '<sup class="pm" title="目の数ボタンで決めた">👆</sup>' : '')).join(' と ')}</span><span class="ask">合ってますか？</span>`;
       calc.innerHTML = '';
       calc.textContent = formula(res);
       if (promoted) calc.insertAdjacentHTML('beforeend', '<span class="pm-note">　⏱＝目の数で判定（並びは未確認）</span>');
@@ -195,17 +193,6 @@
     renderRead();
   }
 
-  // 大きいサイコロ×2：いちばん大きいサイコロの番号（オプションが切れているか、大きさがそろっていれば -1）
-  function dieSize(d) { return d.size || (d.pips && d.pips.length ? 10.9 * median(d.pips.map(p => (p.red ? p.r / 2.6 : p.r))) : 0); }
-  function median(a) { const s = a.slice().sort((x, y) => x - y); return s[s.length >> 1]; }
-  function bigIndex(dice) {
-    if (!opt.big) return -1;
-    const sz = dice.map(dieSize);
-    if (sz.some(s => !s)) return -1;
-    const mx = Math.max(...sz), mn = Math.min(...sz);
-    return mx >= BIG_RATIO * mn ? sz.indexOf(mx) : -1;
-  }
-
   function reread() { // その場でカメラ読み取りに戻る（候補と多数決をリセット）
     if (game.busy || game.over || !camera.on) return;
     confirmed = null; stable = null; latest = null; unknownSince = 0; held = null;
@@ -216,16 +203,16 @@
   }
 
   /* ---------- 攻撃 ---------- */
-  function attack(dice, method, big) {
+  function attack(dice, method) {
     if (game.busy || game.over) return;
     game.busy = true;
     pauseReading(); // 攻撃が始まったら次のターン開始まで読み取りを止める
-    const t = game.turn, foe = 1 - t, res = calcDamage(dice, big);
+    const t = game.turn, foe = 1 - t, res = calcDamage(dice), sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から）
     game.turns++;
     const chips = method === 'camera' && confirmed ? confirmed.dice.filter(d => d.manual).length : 0;
     track('dice_read', {
       player: t === 0 ? 'you' : 'opponent', method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
-      die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus, big: res.big >= 0 ? 1 : 0, damage: res.damage, rereads,
+      die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus, monster: sm.name, damage: res.damage, rereads,
       read_mode: method !== 'camera' ? method : chips ? 'chip' : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
       promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0, chips,
       split: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.split).length : 0
@@ -239,15 +226,13 @@
     pop.textContent = '-' + res.damage; pop.hidden = false;
     setTimeout(() => { pop.hidden = true; }, 1100);
 
-    // 役が出たら召喚テキスト（モンスターの絵はまだない）。ピンゾロは超必殺技の特別なカットイン
-    const sm = SUMMON[res.yaku.id], special = !!(sm && sm.text);
-    if (special) {
-      $('cutin-text').textContent = sm.title;
-      $('cutin-sub').textContent = sm.text;
-      const c = $('cutin'); c.hidden = true; c.className = 'cutin ' + res.yaku.id; void c.offsetWidth; c.hidden = false;
-      setTimeout(() => { c.hidden = true; }, res.yaku.id === 'pinzoro' ? 2400 : 1600);
-    }
-    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の攻撃！ ${formula(res)}` + (special ? `<br><small>${sm.text}</small>` : '');
+    // 役ごとのモンスターの召喚テキスト（絵はまだない）。ピンゾロは超必殺技の特別なカットイン。役なしも選ばれたモンスターの名前を出す
+    const special = res.yaku.id !== 'none';
+    $('cutin-text').textContent = sm.title;
+    $('cutin-sub').textContent = sm.text;
+    const c = $('cutin'); c.hidden = true; c.className = 'cutin ' + res.yaku.id; void c.offsetWidth; c.hidden = false;
+    setTimeout(() => { c.hidden = true; }, res.yaku.id === 'pinzoro' ? 2400 : special ? 1600 : 1200);
+    $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の攻撃！ ${formula(res)}<br><small>${sm.text}</small>`;
     renderStatus();
 
     setTimeout(() => {
@@ -255,7 +240,7 @@
       if (game.hp[foe] <= 0) return finish(t);
       game.turn = foe;
       beginTurn();
-    }, res.yaku.id === 'pinzoro' ? 2700 : special ? 1900 : 1300);
+    }, res.yaku.id === 'pinzoro' ? 2700 : special ? 1900 : 1500);
   }
 
   function finish(winner) {
@@ -268,14 +253,10 @@
 
   /* ---------- 目を直す／手で入力 ---------- */
   const fix = [null, null, null];
-  let fixBig = -1;
   function openFix() {
     if (game.busy || game.over) return;
     const src = confirmed || (held && held.reading) || (still && still.reading) || stable || latest, read = src ? src.dice.map(d => d.value) : [];
     for (let i = 0; i < DICE; i++) fix[i] = read[i] || null;  // 読めた分は入れておく
-    fixBig = src && src.dice.length === DICE ? bigIndex(src.dice) : -1;
-    $('fix-big').hidden = !opt.big;
-    for (const r of document.querySelectorAll('#fix-big input')) r.checked = +r.value === fixBig;
     $('fix-title').textContent = camera.on ? '目を直す' : '目を入力';
     renderFix();
     openModal('dlg-fix');
@@ -296,7 +277,7 @@
     }
     const ok = fix.every(Boolean);
     $('fix-ok').disabled = !ok;
-    $('fix-calc').textContent = ok ? formula(calcDamage(fix, opt.big ? fixBig : -1)) : `${DICE}個とも選んでね`;
+    $('fix-calc').textContent = ok ? formula(calcDamage(fix)) : `${DICE}個とも選んでね`;
   }
 
   /* ---------- カメラ ---------- */
@@ -544,6 +525,18 @@
     octx.fillStyle = color; octx.textAlign = 'center'; octx.fillText(text, x, y + 3 * dpr);
   }
 
+  // 遊び方：役ごとのモンスター名（rules.js の対応表から書き込む）
+  (function () {
+    const M = MONSTERS, li = (k, t) => `<li>${t}：${k}</li>`, rows = [];
+    rows.push(li(M.pinzoro.name, 'ピンゾロ'));
+    rows.push(li(Object.keys(M.zorome.byFace).map(v => `${v}→${M.zorome.byFace[v]}`).join('、'), 'ゾロ目'));
+    rows.push(li(M.shigoro.name, 'シゴロ'));
+    rows.push(li(Object.keys(M.me.byMe).map(v => `目${v}→${M.me.byMe[v]}`).join('、'), '目あり'));
+    rows.push(li(M.hifumi.name, 'ヒフミ'));
+    rows.push(li(M.none.list.join('、') + ' のどれか', '役なし'));
+    $('howto-monsters').innerHTML = rows.join('');
+  })();
+
   /* ---------- ボタン ---------- */
   $('btn-start').onclick = newGame;
   $('btn-again').onclick = newGame;
@@ -552,7 +545,7 @@
   $('howto-close').onclick = () => closeModal('dlg-howto');
   $('btn-ok').onclick = () => {
     if (performance.now() < lockUntil) return;
-    if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera', bigIndex(confirmed.dice));
+    if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera');
   };
   $('btn-reread').onclick = reread;
   $('btn-shot').onclick = () => { leaveStill(); shutter(null); };
@@ -563,18 +556,11 @@
   };
   $('btn-fix').onclick = openFix;
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
-  for (const r of document.querySelectorAll('#fix-big input')) r.onchange = () => { fixBig = +r.value; renderFix(); };
-  // 設定：大きいサイコロ×2（スタート画面とメニューの両方。端末に覚えておく）
-  try { opt.big = localStorage.getItem('chinchiro.big') === '1'; } catch (e) { /* 保存できない環境 */ }
-  const setBig = on => { opt.big = on; $('opt-big').checked = on; $('menu-big').checked = on; try { localStorage.setItem('chinchiro.big', on ? '1' : '0'); } catch (e) { /* 無視 */ } if (!$('screen-battle').hidden) { renderRead(); } };
-  setBig(opt.big);
-  $('opt-big').onchange = e => setBig(e.target.checked);
-  $('menu-big').onchange = e => setBig(e.target.checked);
   $('fix-ok').onclick = () => {
     if (!fix.every(Boolean)) return;
     const read = confirmed ? confirmed.dice.map(d => d.value).sort().join() : null;
     closeModal('dlg-fix');
-    attack(fix.slice(), !camera.on ? 'manual' : read === fix.slice().sort().join() ? 'camera' : 'edited', opt.big ? fixBig : -1);
+    attack(fix.slice(), !camera.on ? 'manual' : read === fix.slice().sort().join() ? 'camera' : 'edited');
   };
   $('btn-debug').onclick = () => {
     showDebug = !showDebug;
