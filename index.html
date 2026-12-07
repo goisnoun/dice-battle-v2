@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -40,7 +40,7 @@
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
     <button id="btn-zukan" class="btn">📖 モンスター図鑑</button>
     <button id="btn-howto" class="btn">❓ 遊び方・撮影のコツ</button>
-    <p class="small">1台のスマホ／タブレットを交代で使う、2人対戦です。</p>
+    <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。</p>
   </div>
 </section>
 
@@ -48,14 +48,14 @@
 <section id="screen-battle" class="screen" hidden>
   <header class="status">
     <div class="fighter" id="f-0">
-      <div class="f-name">🔵 あなた</div>
+      <div class="f-name">🔵 ブルーファースト</div>
       <div class="hpbar"><div class="hpfill"></div></div>
       <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
       <div class="f-mon"></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
-      <div class="f-name">🔴 相手</div>
+      <div class="f-name">🔴 レッドセカンド</div>
       <div class="hpbar"><div class="hpfill"></div></div>
       <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
       <div class="f-mon"></div>
@@ -63,7 +63,7 @@
     </div>
   </header>
 
-  <div id="turn" class="turn">あなたのターン</div>
+  <div id="turn" class="turn">ブルーファーストのターン</div>
 
   <div id="stage" class="stage">
     <video id="video" playsinline muted autoplay></video>
@@ -88,32 +88,44 @@
       <div id="chips" class="chips" hidden></div>
     </div>
     <div class="buttons">
-      <button id="btn-ok" class="btn primary big" disabled>✅ 合ってる（攻撃）</button>
-      <button id="btn-reread" class="btn big">🔄 読み取り直す</button>
-    </div>
-    <div class="buttons sub">
-      <button id="btn-shot" class="btn">📸 読み取る</button>
-      <button id="btn-fix" class="btn">✏️ 目を直す</button>
+      <!-- ボタンは2つだけ：「チロモン召喚！」（横長の大きいメイン）と「再読み取り」（小さめ）。☰ はメニュー -->
+      <button id="btn-ok" class="btn primary summon" disabled>🐲 チロモン召喚！</button>
+      <button id="btn-reread" class="btn reread">🔄 再読み取り</button>
       <button id="btn-menu" class="btn icon" title="メニュー">☰</button>
     </div>
+    <button id="btn-input" class="btn" hidden>✏️ 目を入力</button>
   </div>
 
-  <!-- 召喚バナー：役・モンスター名（大きく）・召喚の文言・説明文（今のモード）・イラスト枠（準備中）・図鑑登録 -->
-  <div id="cutin" class="cutin" hidden><div class="cutin-band">
-    <span id="cutin-text"></span>
-    <b id="cutin-name" class="cutin-name"></b>
-    <small id="cutin-sub"></small>
-    <div class="cutin-info"><div id="cutin-art" class="art"></div><p id="cutin-desc"></p></div>
-    <div id="cutin-new" class="cutin-new" hidden>📖 図鑑に登録！</div>
-  </div></div>
+  <!-- 攻撃演出（2段）：第1段 モンスター出現（名前・イラスト・役名・説明文）→ 第2段 ダメージ発表（目3つ・合計ダメージ・HPバー）。タップでスキップ
+       ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す -->
+  <div id="show" class="show" hidden>
+    <div id="show-1" class="show-step s1">
+      <div class="show-band">
+        <div id="show-yaku" class="show-yaku"></div>
+        <div id="show-art" class="art xl"></div>
+        <div id="show-name" class="show-name"></div>
+        <div id="show-sub" class="show-sub"></div>
+        <p id="show-desc" class="show-desc"></p>
+        <div id="show-new" class="show-new" hidden>📖 図鑑に登録！</div>
+      </div>
+    </div>
+    <div id="show-2" class="show-step s2" hidden>
+      <div id="show-who" class="show-who"></div>
+      <div id="show-dice" class="show-dice"></div>
+      <div id="show-dmg" class="show-dmg"></div>
+      <div id="show-calc" class="show-calc"></div>
+      <div class="show-hp"><span id="show-hp-name"></span><div class="hpbar big"><div id="show-hp-fill" class="hpfill"></div></div><b id="show-hp-num"></b></div>
+    </div>
+    <div class="show-skip">タップでスキップ ▶</div>
+  </div>
 
   <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
   <div id="banner" class="banner" hidden>
     <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
     <div class="banner-who" id="banner-who"></div>
-    <div class="banner-msg">お椀でサイコロを3個振ってね</div>
+    <div class="banner-msg" id="banner-msg"></div>
     <div class="banner-sub">サイコロを取る・振るあいだは読み取りをお休みしています</div>
-    <button id="btn-rolled" class="btn big banner-btn">🎲 振った！（読み取り開始）</button>
+    <button id="btn-rolled" class="btn big banner-btn">🎲 振った！</button>
     <div class="banner-hp" id="banner-hp"></div>
   </div>
 </section>
@@ -128,10 +140,10 @@
   </div>
 </section>
 
-<!-- ===== 目を直す／手で入力 ===== -->
+<!-- ===== 手で入力（カメラが使えないときだけ） ===== -->
 <div id="dlg-fix" class="modal" hidden>
   <div class="sheet">
-    <h2 id="fix-title">目を直す</h2>
+    <h2 id="fix-title">目を入力</h2>
     <div class="fix-row"><span>1個目</span><div class="pick" data-slot="0"></div></div>
     <div class="fix-row"><span>2個目</span><div class="pick" data-slot="1"></div></div>
     <div class="fix-row"><span>3個目</span><div class="pick" data-slot="2"></div></div>
@@ -180,17 +192,18 @@
   <div class="sheet scroll">
     <h2>📖 遊び方</h2>
     <ol>
-      <li>ターンのはじめは「○○のターン」の画面になる（このあいだは読み取りをお休み）。サイコロを取って、お椀の中で実物のサイコロを <b>3個</b> 振る（チンチロの作法）</li>
+      <li>先攻は <b>ブルーファースト</b>（青）、後攻は <b>レッドセカンド</b>（赤）</li>
+      <li>ターンのはじめは「ブルーよ！お椀のなかにサイコロ３つ入れて…」の画面になる（このあいだは読み取りをお休み）。サイコロを取って、お椀の中で実物のサイコロを <b>3個</b> 振る（チンチロの作法）</li>
       <li>振り終わったら <b>「🎲 振った！」</b>。カメラの映像が出るので、お椀の中のサイコロを映す</li>
-      <li>3個とも緑になると「⚄5 と ⚂3 と ⚀1　合ってますか？」と聞かれる。合っていたら <b>「✅ 合ってる（攻撃）」</b></li>
+      <li>3個とも緑になると「5と3と1を読み取った！」と出る。合っていたら <b>「🐲 チロモン召喚！」</b>。役とダメージは召喚の演出で発表（演出はタップでとばせる）</li>
       <li>オレンジの「？」が残ったら、下に出る <b>目の数のボタン</b>で正しい数をタップすると、その場で決められる（近道）</li>
-      <li>うまく読めないときは、映像を<b>タップ</b>（または「📸 読み取る」）すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついたサイコロを見分けやすくなる（3個まで。「📍 タップを消す」でやり直し）</li>
-      <li>違っていたら <b>「🔄 読み取り直す」</b>。<b>「✏️ 目を直す」</b> で手で直すこともできる</li>
-      <li>攻撃すると、出た役のモンスターが召喚される。そのあと次の人のターンの画面になるので、端末を渡して交代。先にHPが0になった方の負け</li>
+      <li>うまく読めないときは、映像を<b>タップ</b>すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついたサイコロを見分けやすくなる（3個まで。「📍 タップを消す」でやり直し）</li>
+      <li>違っていたら <b>「🔄 再読み取り」</b></li>
+      <li>召喚すると、出た役のモンスターがあらわれる。そのあと次の人のターンの画面になるので、端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
     <h3>ダメージの計算（出目の合計 × 役）と召喚されるチンチロモンスター</h3>
     <ul>
-      <li><b>ピンゾロ</b>（1・1・1）：<b>一撃必殺</b>（ダメージ計算なし。相手のHPをすべて削って即勝利！）</li>
+      <li><b>ピンゾロ</b>（1・1・1）：<b>一撃必殺</b>（ダメージ計算なし。HPをすべて削って即勝利！）</li>
       <li><b>ゾロ目</b>（3つ同じ目）：×3</li>
       <li><b>シゴロ</b>（4・5・6）：×2</li>
       <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
@@ -220,8 +233,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=13"></script>
-<script src="vision.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="rules.js?v=14"></script>
+<script src="vision.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

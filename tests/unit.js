@@ -12,7 +12,7 @@ const { applyDamage } = DiceRules;
   eq('ピンゾロは一撃必殺（計算しない）', [Y([1, 1, 1]), p.instant, p.damage, p.mult], ['pinzoro', true, null, null]);
   eq('ピンゾロ：満タン50でも即0・勝利', applyDamage(50, p), { hp: 0, dealt: 50, ko: true });
   eq('ピンゾロ：残り7なら7削って0', applyDamage(7, p), { hp: 0, dealt: 7, ko: true });
-  eq('ピンゾロの内訳は「一撃必殺」', formula(p), 'ピンゾロ！ 一撃必殺！（相手のHPをすべて削る）');
+  eq('ピンゾロの内訳は「一撃必殺」', formula(p), 'ピンゾロ！ 一撃必殺！（HPをすべて削る）');
   eq('ほかの役は一撃必殺ではない', [[2, 2, 2], [4, 5, 6], [1, 2, 3], [1, 3, 6], [6, 6, 1]].map(d => calcDamage(d).instant), [false, false, false, false, false]);
   eq('ふつうの攻撃は相手HPから引くだけ', applyDamage(50, calcDamage([4, 5, 6])), { hp: 20, dealt: 30, ko: false });
   eq('ふつうの攻撃でも0以下なら勝ち', applyDamage(10, calcDamage([6, 6, 6])).ko, true);
@@ -33,7 +33,7 @@ eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 合計6 ×0
 eq('内訳 役なし', formula(calcDamage([1, 3, 6])), '役なし 合計10 ＝ 10ダメージ');
 // 役 → モンスター（確定版。対応表から引く）
 const { summon, MONSTERS, describe, zukanRegister, zukanList, zukanCount, zukanDetail, mode } = DiceRules, S = (d, r) => summon(yaku(d), r);
-eq('ピンゾロ→ごちゴッド（一撃必殺の文言）', [S([1, 1, 1]).name, S([1, 1, 1]).title, S([1, 1, 1]).text], ['ごちゴッド', '一撃必殺！', 'ごちゴッド あらわる！ 相手のHPをすべて削る！']);
+eq('ピンゾロ→ごちゴッド（一撃必殺の文言）', [S([1, 1, 1]).name, S([1, 1, 1]).title, S([1, 1, 1]).text], ['ごちゴッド', '一撃必殺！', 'ごちゴッド あらわる！ HPをすべて削る！']);
 eq('ゾロ目は目ごと', [2, 3, 4, 5, 6].map(v => S([v, v, v]).name), ['ニヤニヤドン', 'サンサンバード', 'ダンマリン', 'ボーコーゴー', 'ロクロック']);
 eq('ゾロ目の文言', S([6, 6, 6]).text, 'ロクロック召喚！');
 eq('シゴロ→ジマンダー', S([5, 4, 6]).text, 'ジマンダー召喚！');
@@ -51,6 +51,21 @@ eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあ�
   // どの出目でも、召喚されるモンスターは表の中にいる
   let all = true; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) for (let c = 1; c <= 6; c++) for (const r of [0, 0.5, 0.99]) if (!MONSTERS.includes(summon(yaku([a, b, c]), r).monster)) all = false;
   eq('216通りの出目すべてで表のモンスターを召喚', all, true);
+}
+// 第9弾：モンスターID・イラストの場所・プレイヤー表記・文言・演出の強さ
+{
+  const { PLAYERS, artPath, bannerText, readText, effect, SUMMON_WORD } = DiceRules;
+  const ids = MONSTERS.map(m => m.id);
+  eq('モンスターIDは19個・重複なし・半角英小文字', [new Set(ids).size, ids.every(i => /^[a-z]+$/.test(i))], [19, true]);
+  eq('ごちゴッドのID', MONSTERS[0].id, 'gochigod');
+  eq('イラストのファイル名はモードで切り替わる', [artPath('gochigod', 'kids'), artPath('gochigod', 'adult'), artPath('gochigod', '??')], ['assets/monsters/gochigod_kids.png', 'assets/monsters/gochigod_adult.png', 'assets/monsters/gochigod_kids.png']);
+  eq('召喚で出るモンスターにIDがある', summon(yaku([4, 5, 6])).monster.id, 'jimander');
+  eq('プレイヤー名', PLAYERS.map(p => p.name), ['ブルーファースト', 'レッドセカンド']);
+  eq('ターン開始バナーの文言', [bannerText(0), bannerText(1)], ['ブルーよ！お椀のなかにサイコロ３つ入れてチロモン召喚せよ！', 'レッドよ！お椀のなかにサイコロ３つ入れてチロモン召喚せよ！']);
+  eq('確認は目だけ（役名・ダメージなし）', readText([5, 3, 1]), '5と3と1を読み取った！');
+  eq('数字の大きさ：ゾロ目・ピンゾロは特大、シゴロは大、ヒフミは小', [[1, 1, 1], [2, 2, 2], [4, 5, 6], [1, 3, 6], [1, 2, 3]].map(d => effect(calcDamage(d), 10).size), ['xl', 'xl', 'l', 'm', 's']);
+  eq('シェイクはダメージに応じて小〜大（一撃必殺は大）', [effect(calcDamage([1, 2, 3]), 3).shake, effect(calcDamage([1, 3, 6]), 14).shake, effect(calcDamage([6, 6, 6]), 54).shake, effect(calcDamage([1, 1, 1]), 5).shake], ['s', 'm', 'l', 'l']);
+  eq('カットインは必殺技（ピンゾロ・ゾロ目・シゴロ）だけ', [[1, 1, 1], [3, 3, 3], [4, 5, 6], [2, 2, 5], [1, 3, 6], [1, 2, 3]].map(d => effect(calcDamage(d), 10).cutin), [true, true, true, false, false, false]);
 }
 // キッズ／おとなモード：名前は共通、説明文だけ切り替わる
 eq('モード切替で説明文が変わる', [describe('shigoro', 'kids'), describe('shigoro', 'adult')], ['連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);

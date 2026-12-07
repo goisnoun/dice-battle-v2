@@ -42,7 +42,7 @@
 
   // 計算の内訳（画面表示用）例: "シゴロ！ 合計15 ×2 ＝ 30ダメージ"
   function formula(r) {
-    if (r.instant) return 'ピンゾロ！ 一撃必殺！（相手のHPをすべて削る）';
+    if (r.instant) return 'ピンゾロ！ 一撃必殺！（HPをすべて削る）';
     const head = r.yaku.id === 'none' ? '役なし' : r.yaku.name + '！';
     if (r.yaku.id === 'me') return `${head} 合計${r.sum} ＋ 目${r.bonus} ＝ ${r.damage}ダメージ`;
     if (r.yaku.id === 'none') return `${head} 合計${r.sum} ＝ ${r.damage}ダメージ`;
@@ -51,33 +51,54 @@
   }
 
   /* ---------- モンスター（確定版19体。この表だけ直せば名前・説明・図鑑が全部変わる） ----------
+   * id：モンスターID（イラストのファイル名 assets/monsters/<id>_kids.png / <id>_adult.png に使う。半角英小文字）
    * key：役との対応（pinzoro / zorome2〜6 / shigoro / me1〜6 / hifumi / none1〜5。図鑑の登録にも使う）
    * 名前とロスターはキッズ／おとな共通。モードで切り替わるのは説明文（と将来のイラスト）だけ */
   const MONSTERS = [
-    { no: 1, key: 'pinzoro', yaku: 'ピンゾロ（1・1・1）', name: 'ごちゴッド', kids: 'いちいちかっこいい最高のモンスター', adult: '飲むと全部おごってくれるモンスター（気づくと勘定済み）' },
-    { no: 2, key: 'zorome2', yaku: 'ゾロ目（2・2・2）', name: 'ニヤニヤドン', kids: '分身して2倍の攻撃をするモンスター', adult: '飲むと同じ話を2回するモンスター' },
-    { no: 3, key: 'zorome3', yaku: 'ゾロ目（3・3・3）', name: 'サンサンバード', kids: '3つの太陽の炎で攻撃するモンスター', adult: '飲むと3軒目まで引っ張るモンスター' },
-    { no: 4, key: 'zorome4', yaku: 'ゾロ目（4・4・4）', name: 'ダンマリン', kids: '沈黙の海に引き込むモンスター', adult: '飲むと黙って空気を重くするモンスター' },
-    { no: 5, key: 'zorome5', yaku: 'ゾロ目（5・5・5）', name: 'ボーコーゴー', kids: '水をためこんで一気に噴射するモンスター', adult: '飲むと膀胱パンパンでトイレにゴーゴーするモンスター' },
-    { no: 6, key: 'zorome6', yaku: 'ゾロ目（6・6・6）', name: 'ロクロック', kids: '岩になって転がって攻撃するモンスター', adult: '飲むと「ろくな話」しかしなくなるモンスター' },
-    { no: 7, key: 'shigoro', yaku: 'シゴロ（4・5・6）', name: 'ジマンダー', kids: '連続エネルギー波が得意なモンスター', adult: '自慢話が止まらないモンスター' },
-    { no: 8, key: 'me1', yaku: '目あり（目1）', name: 'なんパンダ', kids: 'ゴロゴロ可愛くて一目ぼれさせるモンスター', adult: '飲むと口説きだすモンスター' },
-    { no: 9, key: 'me2', yaku: '目あり（目2）', name: 'ダジャレックス', kids: '2回攻撃する恐竜', adult: '飲むとオヤジギャグが止まらないモンスター' },
-    { no: 10, key: 'me3', yaku: '目あり（目3）', name: 'ミツメタイガー', kids: '3つ目で未来が見えるモンスター', adult: '目線を逸らさず、ずっと見てくる。酔っているのか分かりづらい' },
-    { no: 11, key: 'me4', yaku: '目あり（目4）', name: 'ヨイショマン', kids: '「よいしょ！」の怪力で持ち上げるモンスター', adult: '飲むとお世辞とヨイショが止まらないモンスター' },
-    { no: 12, key: 'me5', yaku: '目あり（目5）', name: 'ゴマスリーヌ', kids: 'ゴマの香りで相手を眠らせるモンスター', adult: '飲むと上司へのゴマすりが全開になるモンスター' },
-    { no: 13, key: 'me6', yaku: '目あり（目6）', name: 'ベタベター', kids: 'アメーバ状のモンスターで近距離攻撃', adult: '飲むと距離感がバグるモンスター' },
-    { no: 14, key: 'hifumi', yaku: 'ヒフミ（1・2・3）', name: 'スヤスーヤン', kids: 'ただ眠ってしまって何もしないモンスター', adult: '寝てしまって時間もお金も無駄にするモンスター' },
-    { no: 15, key: 'none1', yaku: '役なし', name: 'カラオケン', kids: '歌の力で攻撃するモンスター', adult: '飲むとマイクを離さないモンスター' },
-    { no: 16, key: 'none2', yaku: '役なし', name: 'タイムリザード', kids: '時間を遡って攻撃するモンスター', adult: '飲むと反省会が始まるモンスター' },
-    { no: 17, key: 'none3', yaku: '役なし', name: 'コエデッカ', kids: '吠える声がとにかく大きいモンスター', adult: '飲むと声だけ大きくなるモンスター' },
-    { no: 18, key: 'none4', yaku: '役なし', name: 'ムチャブリン', kids: '誰も予想できない無茶な技を出すモンスター', adult: '飲むと無茶ぶりが始まるモンスター' },
-    { no: 19, key: 'none5', yaku: '役なし', name: 'クライクライ', kids: '涙の力で攻撃するモンスター', adult: '飲むと泣き出すモンスター' }
+    { no: 1, id: 'gochigod', key: 'pinzoro', yaku: 'ピンゾロ（1・1・1）', name: 'ごちゴッド', kids: 'いちいちかっこいい最高のモンスター', adult: '飲むと全部おごってくれるモンスター（気づくと勘定済み）' },
+    { no: 2, id: 'niyaniyadon', key: 'zorome2', yaku: 'ゾロ目（2・2・2）', name: 'ニヤニヤドン', kids: '分身して2倍の攻撃をするモンスター', adult: '飲むと同じ話を2回するモンスター' },
+    { no: 3, id: 'sansanbird', key: 'zorome3', yaku: 'ゾロ目（3・3・3）', name: 'サンサンバード', kids: '3つの太陽の炎で攻撃するモンスター', adult: '飲むと3軒目まで引っ張るモンスター' },
+    { no: 4, id: 'danmarin', key: 'zorome4', yaku: 'ゾロ目（4・4・4）', name: 'ダンマリン', kids: '沈黙の海に引き込むモンスター', adult: '飲むと黙って空気を重くするモンスター' },
+    { no: 5, id: 'bokogo', key: 'zorome5', yaku: 'ゾロ目（5・5・5）', name: 'ボーコーゴー', kids: '水をためこんで一気に噴射するモンスター', adult: '飲むと膀胱パンパンでトイレにゴーゴーするモンスター' },
+    { no: 6, id: 'rokurock', key: 'zorome6', yaku: 'ゾロ目（6・6・6）', name: 'ロクロック', kids: '岩になって転がって攻撃するモンスター', adult: '飲むと「ろくな話」しかしなくなるモンスター' },
+    { no: 7, id: 'jimander', key: 'shigoro', yaku: 'シゴロ（4・5・6）', name: 'ジマンダー', kids: '連続エネルギー波が得意なモンスター', adult: '自慢話が止まらないモンスター' },
+    { no: 8, id: 'nanpanda', key: 'me1', yaku: '目あり（目1）', name: 'なんパンダ', kids: 'ゴロゴロ可愛くて一目ぼれさせるモンスター', adult: '飲むと口説きだすモンスター' },
+    { no: 9, id: 'dajarex', key: 'me2', yaku: '目あり（目2）', name: 'ダジャレックス', kids: '2回攻撃する恐竜', adult: '飲むとオヤジギャグが止まらないモンスター' },
+    { no: 10, id: 'mitsumetiger', key: 'me3', yaku: '目あり（目3）', name: 'ミツメタイガー', kids: '3つ目で未来が見えるモンスター', adult: '目線を逸らさず、ずっと見てくる。酔っているのか分かりづらい' },
+    { no: 11, id: 'yoishoman', key: 'me4', yaku: '目あり（目4）', name: 'ヨイショマン', kids: '「よいしょ！」の怪力で持ち上げるモンスター', adult: '飲むとお世辞とヨイショが止まらないモンスター' },
+    { no: 12, id: 'gomasurine', key: 'me5', yaku: '目あり（目5）', name: 'ゴマスリーヌ', kids: 'ゴマの香りで相手を眠らせるモンスター', adult: '飲むと上司へのゴマすりが全開になるモンスター' },
+    { no: 13, id: 'betabeta', key: 'me6', yaku: '目あり（目6）', name: 'ベタベター', kids: 'アメーバ状のモンスターで近距離攻撃', adult: '飲むと距離感がバグるモンスター' },
+    { no: 14, id: 'suyasuyan', key: 'hifumi', yaku: 'ヒフミ（1・2・3）', name: 'スヤスーヤン', kids: 'ただ眠ってしまって何もしないモンスター', adult: '寝てしまって時間もお金も無駄にするモンスター' },
+    { no: 15, id: 'karaoken', key: 'none1', yaku: '役なし', name: 'カラオケン', kids: '歌の力で攻撃するモンスター', adult: '飲むとマイクを離さないモンスター' },
+    { no: 16, id: 'timelizard', key: 'none2', yaku: '役なし', name: 'タイムリザード', kids: '時間を遡って攻撃するモンスター', adult: '飲むと反省会が始まるモンスター' },
+    { no: 17, id: 'koedekka', key: 'none3', yaku: '役なし', name: 'コエデッカ', kids: '吠える声がとにかく大きいモンスター', adult: '飲むと声だけ大きくなるモンスター' },
+    { no: 18, id: 'muchaburin', key: 'none4', yaku: '役なし', name: 'ムチャブリン', kids: '誰も予想できない無茶な技を出すモンスター', adult: '飲むと無茶ぶりが始まるモンスター' },
+    { no: 19, id: 'kuraikurai', key: 'none5', yaku: '役なし', name: 'クライクライ', kids: '涙の力で攻撃するモンスター', adult: '飲むと泣き出すモンスター' }
   ];
   const byKey = {}; for (const m of MONSTERS) byKey[m.key] = m;
+  // イラストの場所（無ければ画面側でプレースホルダを出す。画像を置けば自動で差し替わる）
+  const ART_DIR = 'assets/monsters/';
+  const artPath = (id, m) => `${ART_DIR}${id}_${mode(m)}.png`;
+
+  /* ---------- プレイヤー（「あなた／相手」は使わない） ---------- */
+  const PLAYERS = [
+    { name: 'ブルーファースト', short: 'ブルー', sub: '青の先攻', icon: '🔵', color: 'blue' },
+    { name: 'レッドセカンド', short: 'レッド', sub: '赤の後攻', icon: '🔴', color: 'red' }
+  ];
+  const SUMMON_WORD = 'チロモン'; // バナーと召喚ボタンの呼び名（2026-12-06 DESIGN.md で決定。タイトルは「チンチロモンスター」のまま）
+  const bannerText = p => `${PLAYERS[p].short}よ！お椀のなかにサイコロ３つ入れて${SUMMON_WORD}召喚せよ！`;
+  const readText = dice => `${dice.join('と')}を読み取った！`; // 確認：目だけ（役名・ダメージは攻撃演出まで出さない）
+
+  // 演出の強さ：数字の大きさ（倍率が高いほど大きい。ゾロ目・ピンゾロは特大）、画面シェイク（ダメージに応じて小〜大）、カットインを出すか
+  function effect(r, dealt) {
+    const id = r.yaku.id;
+    const size = r.instant || id === 'zorome' ? 'xl' : id === 'shigoro' ? 'l' : id === 'hifumi' ? 's' : 'm';
+    const shake = r.instant || dealt >= 25 ? 'l' : dealt >= 12 ? 'm' : 's';
+    return { size, shake, cutin: r.instant || id === 'zorome' || id === 'shigoro' };
+  }
   // 召喚の文言（役ごと）。{name} にモンスター名が入る
   const SUMMON_TEXT = {
-    pinzoro: { title: '一撃必殺！', text: '{name} あらわる！ 相手のHPをすべて削る！' },
+    pinzoro: { title: '一撃必殺！', text: '{name} あらわる！ HPをすべて削る！' },
     zorome: { title: 'ゾロ目！ ×3', text: '{name}召喚！' },
     shigoro: { title: 'シゴロ！ ×2', text: '{name}召喚！' },
     me: { title: '目あり', text: '{name}召喚！' },
@@ -122,5 +143,5 @@
       text: ok ? x[mode(m)] : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

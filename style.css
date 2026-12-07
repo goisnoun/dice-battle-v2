@@ -103,12 +103,6 @@ h1 small { font-size: .5em; color: var(--sub); }
   .f-row { flex-wrap: nowrap; white-space: nowrap; } .last { overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* ---------- 必殺技カットイン（初期は hidden） ---------- */
-.cutin { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; z-index: 20; background: rgba(0,0,0,.35); animation: fade var(--dur, 1.6s) forwards; }
-.cutin-band { width: 100%; padding: 18px 0; background: linear-gradient(90deg, #ff3d3d, #ffb000); transform: skewY(-6deg); text-align: center; animation: slide var(--dur, 1.6s) ease-out forwards; }
-.cutin-band span { display: inline-block; transform: skewY(6deg); font-size: clamp(28px, 7vw, 56px); font-weight: 900; text-shadow: 0 3px 0 #7a1010, 0 0 12px #000; }
-@keyframes slide { 0% { transform: translateX(-110%) skewY(-6deg); } 18%, 80% { transform: translateX(0) skewY(-6deg); } 100% { transform: translateX(110%) skewY(-6deg); } }
-@keyframes fade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- ダイアログ ---------- */
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; padding: 12px; }
@@ -136,35 +130,15 @@ h1 small { font-size: .5em; color: var(--sub); }
 .chip-row button.one { color: #d11; }
 .chip-row button.guess { border-color: #ff9f1c; box-shadow: 0 0 0 2px #ff9f1c; }
 .chip-row button.guess::after { content: '★'; font-size: 10px; vertical-align: super; color: #ff9f1c; }
-.cutin-band small { display: block; transform: skewY(6deg); font-size: clamp(16px, 4vw, 28px); font-weight: 800; margin-top: 4px; text-shadow: 0 2px 0 #7a1010, 0 0 8px #000; }
-.cutin.hifumi .cutin-band { background: linear-gradient(90deg, #4b5563, #94a3b8); }
-.cutin.hifumi .cutin-band span, .cutin.hifumi .cutin-band small { text-shadow: 0 2px 0 #1f2937; }
-.cutin.me .cutin-band { background: linear-gradient(90deg, #2563eb, #22d3ee); }
-.cutin.pinzoro { background: rgba(0,0,0,.6); }
-.cutin.pinzoro .cutin-band { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); padding: 28px 0; }
-.cutin.pinzoro .cutin-band span { font-size: clamp(36px, 10vw, 80px); color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
-.cutin.pinzoro .cutin-band small { color: #7a1010; text-shadow: 0 2px 0 #fff; }
-.cutin.none .cutin-band { background: linear-gradient(90deg, #6b7280, #a8a29e); padding: 12px 0; }
-.cutin.none .cutin-band span { font-size: clamp(22px, 5vw, 40px); }
 
 /* ===== 第8弾：召喚バナー・ターン開始バナー・モード・図鑑 ===== */
 .f-mon { font-size: 12px; font-weight: 700; color: #ffd166; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cutin-name { display: block; transform: skewY(6deg); font-size: clamp(34px, 9vw, 72px); font-weight: 900; line-height: 1.15; color: #fff; text-shadow: 0 3px 0 #7a1010, 0 0 14px #000; }
-.cutin-info { transform: skewY(6deg); display: flex; gap: 10px; align-items: center; justify-content: center; margin: 8px auto 0; max-width: 92%; }
-.cutin-info p { margin: 0; font-size: clamp(14px, 3.4vw, 20px); font-weight: 700; text-align: left; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
-.art { flex: none; width: 64px; height: 64px; border: 2px dashed rgba(255,255,255,.7); border-radius: 10px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 10px; line-height: 1.3; padding: 4px; background: rgba(0,0,0,.25); }
-.art.big { width: 140px; height: 140px; font-size: 13px; margin: 0 auto; }
-.art.unknown { font-size: 56px; color: var(--sub); }
-.cutin-new { transform: skewY(6deg); display: inline-block; margin-top: 8px; padding: 4px 14px; border-radius: 99px; background: #fff; color: #b45309; font-weight: 900; font-size: clamp(15px, 3.6vw, 22px); }
-.cutin.pinzoro .cutin-name { color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
-.cutin.pinzoro .cutin-info p { color: #7a1010; text-shadow: 0 1px 0 #fff; }
-.cutin.none .cutin-name { font-size: clamp(28px, 7vw, 54px); }
 
 .banner { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center;
-  background: radial-gradient(circle at 50% 35%, #4f8fff 0%, #1d4ed8 70%, #1e3a8a 100%); }
-.banner.foe { background: radial-gradient(circle at 50% 35%, #ff7a7e 0%, #dc2626 70%, #7f1d1d 100%); }
+  background: radial-gradient(circle at 50% 35%, rgba(37,99,235,.72) 0%, rgba(10,20,60,.86) 75%); } /* 後ろのカメラ映像を暗くして見せる（真っ黒にはしない） */
+.banner.foe { background: radial-gradient(circle at 50% 35%, rgba(220,38,38,.72) 0%, rgba(60,10,10,.86) 75%); }
 .banner-who { font-size: clamp(34px, 9vw, 64px); font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
-.banner-msg { font-size: clamp(20px, 5vw, 32px); font-weight: 800; }
+.banner-msg { font-size: clamp(22px, 5.4vw, 38px); font-weight: 900; line-height: 1.35; max-width: 18em; text-shadow: 0 2px 0 rgba(0,0,0,.45); }
 .banner-sub, .banner-hp { font-size: 14px; opacity: .9; }
 .banner-btn { background: #fff; color: #111; border: 0; font-weight: 900; min-width: min(360px, 90%); font-size: 24px; padding: 18px 22px; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
 .banner-menu { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.3); }
@@ -188,3 +162,97 @@ h1 small { font-size: .5em; color: var(--sub); }
 .sheet.zd { text-align: center; align-items: center; }
 .zd-head { display: flex; gap: 10px; justify-content: center; }
 .zd-text { font-size: 17px; line-height: 1.6; min-height: 3.2em; }
+
+/* ===== 第9弾（DESIGN.md）：プレイヤー色・確認ボタン・攻撃演出（2段）・シェイク・イラスト枠・モード別の雰囲気 ===== */
+:root { --me: #2f7bff; --foe: #ef3b44; }
+.c-blue { color: #6aa5ff; } .c-red { color: #ff6b72; }
+#f-0 .f-name { color: #8fbaff; } #f-1 .f-name { color: #ff9095; }
+.hpfill.low { animation: hplow .7s ease-in-out infinite alternate; }
+@keyframes hplow { from { opacity: 1; } to { opacity: .45; } }
+#screen-result.win-blue h1 { color: #6aa5ff; } #screen-result.win-red h1 { color: #ff6b72; }
+
+/* 確認：「チロモン召喚！」は横長の大きいメイン、「再読み取り」は小さめ */
+.buttons .btn.summon { flex: 3 1 auto; font-size: 22px; padding: 16px 12px; font-weight: 900; letter-spacing: 1px; }
+.buttons .btn.summon:not(:disabled) { background: linear-gradient(180deg, #ffb000, #ff6a00); border-color: #ff8a00; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,.35); box-shadow: 0 4px 0 #b34700; }
+.buttons .btn.reread { flex: 0 1 auto; font-size: 14px; padding: 10px 12px; white-space: nowrap; }
+#btn-input { font-size: 15px; padding: 8px 10px; }
+.ask { display: block; font-size: 22px; }
+@media (orientation: landscape) { .buttons .btn.summon { flex-basis: 100%; } }
+@media (max-height: 500px) { .buttons .btn.summon { font-size: 18px; padding: 10px; flex-basis: 0; } .ask { font-size: 16px; display: inline; } }
+
+/* 攻撃演出（2段）。タップでスキップ */
+.show { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(5,8,18,.82); cursor: pointer; touch-action: manipulation; overflow: hidden; }
+.show-step { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 12px; }
+.show-skip { position: absolute; right: 12px; bottom: calc(10px + var(--safe-b)); font-size: 12px; opacity: .65; pointer-events: none; }
+.show-band { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; }
+.s1.play .show-band { animation: rise .35s ease-out; }
+@keyframes rise { from { transform: translateY(24px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
+.show-yaku { font-size: clamp(20px, 5vw, 34px); font-weight: 900; color: #ffd166; text-shadow: 0 2px 0 #000; }
+.show-name { font-size: clamp(36px, 9.5vw, 76px); font-weight: 900; line-height: 1.1; text-shadow: 0 3px 0 rgba(0,0,0,.6), 0 0 16px rgba(0,0,0,.6); }
+.show-sub { font-size: clamp(15px, 3.6vw, 22px); font-weight: 800; }
+.show-desc { margin: 0; max-width: 30em; font-size: clamp(14px, 3.2vw, 19px); opacity: .92; }
+.show-new { margin-top: 4px; padding: 4px 14px; border-radius: 99px; background: #fff; color: #b45309; font-weight: 900; font-size: clamp(15px, 3.6vw, 22px); }
+/* 必殺技（ピンゾロ・ゾロ目・シゴロ）：第1段をカットインの帯で */
+.show.cut .show-band { transform: skewY(-5deg); background: linear-gradient(90deg, #ff3d3d, #ffb000); box-shadow: 0 0 30px rgba(0,0,0,.5); }
+.show.cut .show-band > * { transform: skewY(5deg); }
+.show.cut .s1.play .show-band { animation: slidein .45s ease-out; }
+@keyframes slidein { from { transform: translateX(-110%) skewY(-5deg); } to { transform: translateX(0) skewY(-5deg); } }
+.show.cut .show-yaku { color: #fff; }
+.show.y-shigoro .show-band { background: linear-gradient(90deg, #7c3aed, #ec4899); }
+.show.y-pinzoro { background: rgba(0,0,0,.88); }
+.show.y-pinzoro .show-band { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); color: #7a1010; }
+.show.y-pinzoro .show-yaku, .show.y-pinzoro .show-name { color: #7a1010; text-shadow: 0 3px 0 #fff, 0 0 18px #ff3d3d; }
+.show.y-hifumi .show-name { color: #cbd5e1; }
+/* 第2段：ダメージ発表 */
+.show-who { font-size: clamp(16px, 4vw, 24px); font-weight: 800; }
+.show.p0 .show-who { color: #8fbaff; } .show.p1 .show-who { color: #ff9095; }
+.show-dice { display: flex; gap: clamp(8px, 3vw, 24px); font-size: clamp(54px, 15vw, 120px); line-height: 1; }
+.show-dice span { display: flex; flex-direction: column; align-items: center; }
+.show-dice small { font-size: .28em; font-weight: 900; }
+.show-dmg { font-weight: 900; color: #ffd166; line-height: 1; text-shadow: 0 4px 0 #7a1010, 0 0 20px rgba(255,100,0,.6); }
+.show-dmg small { font-size: .3em; margin-left: 4px; color: #fff; }
+.show-dmg.size-s { font-size: clamp(48px, 12vw, 80px); color: #cbd5e1; }
+.show-dmg.size-m { font-size: clamp(64px, 16vw, 110px); }
+.show-dmg.size-l { font-size: clamp(80px, 20vw, 140px); }
+.show-dmg.size-xl { font-size: clamp(96px, 25vw, 180px); color: #fff176; }
+.y-pinzoro .show-dmg.size-xl { font-size: clamp(56px, 15vw, 120px); }
+.show-dmg.play { animation: dmgpop .5s cubic-bezier(.2,1.6,.4,1); }
+@keyframes dmgpop { 0% { transform: scale(.2); opacity: 0; } 55% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(1); } }
+.show-calc { font-size: clamp(14px, 3.4vw, 20px); color: #ffd166; }
+.show-hp { width: min(520px, 90%); display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 800; }
+.hpbar.big { height: 18px; margin: 0; }
+#show-hp-fill { transition: none; }
+.show-hp b { font-size: 22px; min-width: 2em; text-align: right; }
+/* 画面シェイク（ダメージに応じて小〜大、1回だけ） */
+.shake-s { animation: shake .35s; --amp: 3px; } .shake-m { animation: shake .45s; --amp: 7px; } .shake-l { animation: shake .55s; --amp: 13px; }
+@keyframes shake { 0%, 100% { transform: none; } 20% { transform: translate(calc(var(--amp) * -1), calc(var(--amp) * .5)); } 40% { transform: translate(var(--amp), calc(var(--amp) * -.5)); } 60% { transform: translate(calc(var(--amp) * -.6), 0); } 80% { transform: translate(calc(var(--amp) * .4), 0); } }
+
+/* イラスト枠：画像があれば画像、無ければ名前テキスト＋シルエット */
+.art { position: relative; flex: none; width: 160px; height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 2px dashed rgba(255,255,255,.55); border-radius: 14px; background: rgba(0,0,0,.22); overflow: hidden; padding: 6px; }
+.art.xl { width: clamp(150px, 34vh, 340px); height: clamp(150px, 34vh, 340px); }
+.art.big { width: 200px; height: 200px; margin: 0 auto; }
+.art.has-img { border: 0; background: none; padding: 0; }
+.art img { width: 100%; height: 100%; object-fit: contain; }
+.art .sil { position: absolute; left: 50%; top: 14%; width: 56%; height: 62%; transform: translateX(-50%); background: rgba(255,255,255,.18); border-radius: 46% 46% 30% 30% / 40% 40% 28% 28%; }
+.art .sil::before { content: ''; position: absolute; left: 50%; top: -22%; width: 46%; height: 40%; transform: translateX(-50%); background: inherit; border-radius: 50%; }
+.art .art-name { position: relative; font-size: 13px; font-weight: 800; background: rgba(0,0,0,.45); border-radius: 8px; padding: 2px 8px; }
+.art.unknown .sil { background: rgba(255,255,255,.08); }
+.show.cut .art { border-color: rgba(255,255,255,.8); }
+@media (max-height: 500px) { .art.xl { width: 110px; height: 110px; } .show-desc { display: none; } }
+
+/* モード別の雰囲気：キッズ＝ビビッド・太い輪郭／おとな＝落ち着いた居酒屋っぽい色・手書き風 */
+body.mode-kids .btn.primary, body.mode-kids .banner-btn { border-width: 3px; border-color: #111; }
+body.mode-kids .banner-who, body.mode-kids .show-name { -webkit-text-stroke: 1.5px rgba(0,0,0,.6); }
+body.mode-adult { --bg: #1d1915; --panel: #2a241e; --line: #4a4036; --text: #f3ead8; --sub: #b9ab93; --me: #3f6fb0; --foe: #b5483f; --ok: #6f9b5a;
+  font-family: "Klee", "Klee One", "Hannotate SC", "YuKyokasho", "Hiragino Maru Gothic ProN", -apple-system, sans-serif; }
+body.mode-adult .btn { background: #3a3129; border-color: #5a4c3e; }
+body.mode-adult .btn.primary { background: var(--me); border-color: var(--me); }
+body.mode-adult .seg button { background: #3a3129; } body.mode-adult .seg button.on { background: #a0522d; }
+body.mode-adult .banner { background: radial-gradient(circle at 50% 35%, rgba(63,111,176,.6) 0%, rgba(25,20,15,.88) 78%); }
+body.mode-adult .banner.foe { background: radial-gradient(circle at 50% 35%, rgba(181,72,63,.6) 0%, rgba(25,20,15,.88) 78%); }
+body.mode-adult .banner-btn { background: #f3ead8; color: #3a2a1a; border-radius: 8px 14px 10px 16px; }
+body.mode-adult .buttons .btn.summon:not(:disabled) { background: linear-gradient(180deg, #d9822b, #a0522d); border-color: #a0522d; box-shadow: 0 4px 0 #5c2e14; }
+body.mode-adult .show { background: rgba(25,20,15,.88); }
+body.mode-adult .show.cut .show-band { background: linear-gradient(90deg, #a0522d, #d9a441); }
+body.mode-adult .show-dmg { color: #f5d28a; }
+body.mode-adult .art { border-style: dotted; border-radius: 18px 10px 20px 12px; }
