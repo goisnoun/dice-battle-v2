@@ -36,9 +36,29 @@
   }
   // 攻撃を当てたあとの相手のHPと、実際に削った量（一撃必殺は残りHPすべて → 0）
   function applyDamage(hp, r) {
-    const dealt = r.instant ? Math.max(0, hp) : r.damage;
+    const dealt = r.instant ? Math.max(0, hp) : (r.total != null ? r.total : r.damage); // あと出しボーナス込み（resolveAttack の total）
     return { hp: r.instant ? 0 : hp - dealt, dealt, ko: r.instant || hp - dealt <= 0 };
   }
+
+  /* ---------- あと出しボーナス・暴走（相手が直前のターンに出した目 prev と比べる） ---------- */
+  // ・あと出しボーナス：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3
+  // ・暴走：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（ボーナスは付かない）
+  // ・prev が無い（先攻の最初のターン）ときはどちらも対象外。ピンゾロは一撃必殺のまま（どちらも関係なし）
+  const ATODASHI_BONUS = 3;
+  const sumOf = d => d.reduce((x, y) => x + y, 0);
+  const validPrev = (prev, n) => Array.isArray(prev) && prev.length === n && prev.every(v => Number.isInteger(v) && v >= 1 && v <= 6);
+  const sameDice = (a, b) => a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
+  function resolveAttack(dice, prev) {
+    const r = calcDamage(dice), has = validPrev(prev, dice.length);
+    const out = Object.assign(r, { prev: has ? prev.slice() : null, prevSum: has ? sumOf(prev) : null, atodashi: false, bousou: false, total: r.damage });
+    if (r.instant || !has) return out;
+    out.bousou = sameDice(dice, prev);
+    out.atodashi = !out.bousou && r.sum > out.prevSum;
+    if (out.atodashi) out.total = r.damage + ATODASHI_BONUS;
+    return out;
+  }
+  // ターン中の表示：「レッドの前の合計：12　超えれば+3ダメージ！」（前の目が無ければ空）
+  const atodashiText = (foeShort, prev) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば+${ATODASHI_BONUS}ダメージ！` : '';
 
   // 計算の内訳（画面表示用）例: "シゴロ！ 合計15 ×2 ＝ 30ダメージ"
   function formula(r) {
@@ -157,5 +177,5 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -104,6 +104,32 @@ eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adu
   eq('表示文言', rouletteText('身長が高い方'), '先攻は『身長が高い方』');
   eq('「敵」を使わない', ROULETTE.some(x => x.includes('敵')), false);
 }
+// あと出しボーナス・暴走
+{
+  const { resolveAttack, atodashiText, ATODASHI_BONUS } = DiceRules;
+  const A = (d, p) => { const r = resolveAttack(d, p); return [r.atodashi, r.bousou, r.total]; };
+  eq('ボーナスは+3', ATODASHI_BONUS, 3);
+  eq('先攻の最初のターン（前の目なし）は対象外', A([6, 5, 3], null), [false, false, 14]);
+  eq('前の目が壊れていたら対象外', [A([6, 5, 3], [1, 2]), A([6, 5, 3], [0, 9, 2]), A([6, 5, 3], 'x')], [[false, false, 14], [false, false, 14], [false, false, 14]]);
+  eq('合計が超えたら+3（役なし 14 > 12）', A([6, 5, 3], [3, 4, 5]), [true, false, 17]);
+  eq('同点は対象外', A([6, 5, 1], [3, 4, 5]), [false, false, 12]);
+  eq('下回ったら対象外', A([6, 2, 1], [3, 4, 5]), [false, false, 9]);
+  eq('倍率の後に加算（ゾロ目 5,5,5：15×3＋3）', A([5, 5, 5], [6, 4, 3]), [true, false, 48]);
+  eq('目ありは 合計＋目 の後に加算（6,6,2：14＋2＋3）', A([6, 6, 2], [1, 3, 5]), [true, false, 19]);
+  eq('ヒフミも 半減の後に加算（1,2,3 > 1,1,2：3＋3）', A([1, 2, 3], [1, 1, 2]), [true, false, 6]);
+  eq('比べるのは倍率前の合計（シゴロ15 vs 前の合計16 → なし）', A([4, 5, 6], [6, 6, 4]), [false, false, 30]);
+  const p = resolveAttack([1, 1, 1], [1, 1, 2]);
+  eq('ピンゾロは一撃必殺のまま（ボーナス・暴走なし）', [p.instant, p.atodashi, p.bousou, p.total], [true, false, false, null]);
+  eq('ピンゾロは applyDamage で相手HP 0', applyDamage(50, p), { hp: 0, dealt: 50, ko: true });
+  eq('暴走：順序が違っても同じ組み合わせ', A([5, 3, 2], [2, 5, 3]), [false, true, 10]);
+  eq('暴走：役の倍率込み（シゴロ 30）・ボーナスなし', A([6, 4, 5], [4, 5, 6]), [false, true, 30]);
+  eq('暴走：ゾロ目どうし（2,2,2：18）', A([2, 2, 2], [2, 2, 2]), [false, true, 18]);
+  eq('組み合わせが違えば暴走しない（3,4,4 と 3,3,4：11＋3＋3）', A([3, 4, 4], [3, 3, 4]), [true, false, 17]);
+  eq('ボーナス込みで applyDamage', applyDamage(20, resolveAttack([6, 5, 3], [3, 4, 5])), { hp: 3, dealt: 17, ko: false });
+  eq('暴走のダメージで自分が倒れる', applyDamage(10, resolveAttack([6, 4, 5], [4, 5, 6])), { hp: -20, dealt: 30, ko: true });
+  eq('通常のダメージ計算は変わらない', [resolveAttack([4, 5, 6]).damage, resolveAttack([2, 2, 5]).damage], [30, 14]);
+  eq('ターン中の表示', [atodashiText('レッド', [3, 4, 5]), atodashiText('ブルー', null)], ['レッドの前の合計：12　超えれば+3ダメージ！', '']);
+}
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
 eq('縦長映像→横枠', coverCrop(1080, 1920, 1000, 500), { sx: 0, sy: 690, sw: 1080, sh: 540 });

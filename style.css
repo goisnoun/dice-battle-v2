@@ -267,3 +267,14 @@ body.mode-adult .art { border-style: dotted; border-radius: 18px 10px 20px 12px;
 .btn.rl-reroll { flex: 0 0 auto; padding: 8px 12px; font-size: 15px; }
 body.mode-kids .rl-box { border-width: 3px; }
 body.mode-adult .rl-box { border-color: #8a6a4a; background: rgba(138, 106, 74, .15); }
+
+/* ===== 第11弾：「次へ」・あと出しボーナス・暴走 ===== */
+.show { flex-direction: column; overflow-y: auto; }
+.show-next { flex: 0 0 auto; width: min(420px, 80%); margin: 4px 0 calc(14px + var(--safe-b)); }
+.show.waiting .show-skip { display: none; }
+.show.waiting { cursor: default; }
+.show-extra { display: inline-block; margin: 4px auto; padding: 4px 14px; border-radius: 999px; font-weight: 900; font-size: clamp(16px, 4vw, 26px); }
+.show-extra.atodashi { background: #ffd166; color: #3a2400; }
+.show-extra.bousou { background: #7c1d6f; color: #fff; border: 2px solid #ff6bd6; }
+.banner-prev { font-size: 15px; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: rgba(0, 0, 0, .35); max-width: 92%; line-height: 1.4; }
+.turn small.atodashi { color: #ffe08a; font-weight: 700; }

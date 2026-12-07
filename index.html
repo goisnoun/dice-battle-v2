@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -34,6 +34,7 @@
       <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
       <li>目あり（ペア＋1個）：合計 ＋ 残りの目</li>
       <li>ヒフミ（1・2・3）は <b>×0.5</b>…</li>
+      <li>直前のターンの合計を超えたら <b>あと出しボーナス＋3</b>／直前のターンと同じ目なら <b>暴走</b>（自分にダメージ）</li>
     </ul>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <div class="mode-row"><span>モード</span><div id="mode-pick" class="seg"><button data-mode="kids">🧒 キッズ</button><button data-mode="adult">🍺 おとな</button></div></div>
@@ -114,10 +115,12 @@
       <div id="show-who" class="show-who"></div>
       <div id="show-dice" class="show-dice"></div>
       <div id="show-dmg" class="show-dmg"></div>
+      <div id="show-extra" class="show-extra" hidden></div>
       <div id="show-calc" class="show-calc"></div>
       <div class="show-hp"><span id="show-hp-name"></span><div class="hpbar big"><div id="show-hp-fill" class="hpfill"></div></div><b id="show-hp-num"></b></div>
     </div>
     <div class="show-skip">タップでスキップ ▶</div>
+    <button id="show-next" class="btn big primary show-next" hidden>次へ ▶</button>
   </div>
 
   <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
@@ -125,6 +128,7 @@
     <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
     <div class="banner-who" id="banner-who"></div>
     <div class="banner-msg" id="banner-msg"></div>
+    <div class="banner-prev" id="banner-prev" hidden></div>
     <div class="banner-sub">サイコロを取る・振るあいだは読み取りをお休みしています</div>
     <button id="btn-rolled" class="btn big banner-btn">🎲 振った！</button>
     <div class="banner-hp" id="banner-hp"></div>
@@ -200,7 +204,7 @@
       <li>オレンジの「？」が残ったら、下に出る <b>目の数のボタン</b>で正しい数をタップすると、その場で決められる（近道）</li>
       <li>うまく読めないときは、映像を<b>タップ</b>すると、その瞬間の画像を止めてじっくり読む。止めた画像の上で<b>サイコロの真ん中をタップ</b>すると、くっついたサイコロを見分けやすくなる（3個まで。「📍 タップを消す」でやり直し）</li>
       <li>違っていたら <b>「🔄 再読み取り」</b></li>
-      <li>召喚すると、出た役のモンスターがあらわれる。そのあと次の人のターンの画面になるので、端末を渡して交代。先にHPが0になった方の負け</li>
+      <li>召喚すると、出た役のモンスターがあらわれる。ダメージの発表が終わったら <b>「次へ ▶」</b> で次の人のターンの画面になるので、端末を渡して交代。先にHPが0になった方の負け</li>
     </ol>
     <h3>ダメージの計算（出目の合計 × 役）と召喚されるチンチロモンスター</h3>
     <ul>
@@ -210,6 +214,8 @@
       <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
       <li><b>役なし</b>：×1</li>
       <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）</li>
+      <li><b>あと出しボーナス</b>：自分の目の合計が、直前のターン（もう1人）に出た目の合計を<b>超えたら</b>（同点はなし）、ダメージ＋3（役の計算のあとに足す。先攻の最初のターンはなし）</li>
+      <li><b>暴走</b>：自分の3つの目が、直前のターン（もう1人）に出た3つの目と<b>同じ組み合わせ</b>（順番は関係なし）だと召喚が暴走！ そのダメージを<b>自分が受ける</b>（ボーナスなし）。自分のHPが0になったら負け</li>
     </ul>
     <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。スタート画面で「キッズ／おとな」を選ぶと、モンスターの説明文が変わります。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
@@ -234,8 +240,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=15"></script>
-<script src="vision.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="rules.js?v=16"></script>
+<script src="vision.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

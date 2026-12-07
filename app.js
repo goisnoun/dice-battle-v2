@@ -63,7 +63,7 @@
   const closeModal = id => { $(id).hidden = true; };
 
   function newGame() {
-    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false });
+    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false });
     disp[0] = disp[1] = MAX_HP;
     show('screen-battle');
     showBanner(); // 最初のターンも、ターン開始バナー →「振った！」から
@@ -88,6 +88,9 @@
     $('banner-msg').textContent = R.bannerText(t);
     $('banner-hp').textContent = `HP　${PLAYERS[0].short} ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} ${Math.max(0, game.hp[1])}` +
       (game.mon[foe] ? `　（${NAMES[foe]}の${game.mon[foe].name}が待ちかまえている）` : '');
+    const prev = game.last[foe]; // あと出しボーナス・暴走の目安：相手が直前のターンに出した目
+    $('banner-prev').hidden = !prev;
+    $('banner-prev').textContent = prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと暴走…！` : '';
     b.hidden = false;
     $('turn').classList.toggle('foe', t === 1);
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
@@ -107,7 +110,9 @@
     const t = game.turn;
     const el = $('turn');
     el.classList.toggle('foe', t === 1);
-    el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀のサイコロ${DICE}個を映してね`;
+    const prev = game.last[1 - t];
+    el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀のサイコロ${DICE}個を映してね` +
+      (prev ? `<br><small class="atodashi">${R.atodashiText(PLAYERS[1 - t].short, prev)}（${prev.join('・')}）</small>` : '');
     renderStatus();
     renderRead();
   }
@@ -240,8 +245,10 @@
     if (game.busy || game.over) return;
     game.busy = true;
     stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
-    const t = game.turn, foe = 1 - t, res = calcDamage(dice), sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から）
-    const hit = applyDamage(game.hp[foe], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
+    const t = game.turn, foe = 1 - t, sm = summon(calcDamage(dice).yaku); // 役に対応するモンスター（rules.js の対応表から）
+    const res = R.resolveAttack(dice, game.last[foe]); // あと出しボーナス（合計が相手の前の合計を超えたら+3）・暴走（相手の前の目と同じ組み合わせ）
+    const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 暴走したらダメージは自分に
+    const hit = applyDamage(game.hp[target], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
     const fx = R.effect(res, hit.dealt);
     const z = R.zukanRegister(zukan, sm.key);     // 初登場なら図鑑に登録
     if (z.isNew) { zukan = z.reg; store.set('chinchiro.zukan', zukan); }
@@ -250,13 +257,16 @@
     track('dice_read', {
       player: GA_P[t], method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
       die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus,
-      instant_win: res.instant, monster: sm.name, monster_id: sm.monster.id, monster_new: z.isNew, mode, damage: hit.dealt, rereads,
+      instant_win: res.instant, atodashi_bonus: res.atodashi, bousou: res.bousou, prev_sum: res.prevSum, monster: sm.name, monster_id: sm.monster.id, monster_new: z.isNew, mode, damage: hit.dealt, rereads,
       read_mode: method !== 'camera' ? method : chips ? 'chip' : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
       promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0, chips,
       split: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.split).length : 0
     });
-    const from = disp[foe];
-    game.hp[foe] = hit.hp;
+    const from = disp[target];
+    game.hp[target] = hit.hp;
+    game.lastAtodashi = res.atodashi; game.lastBousou = res.bousou;
+    if (res.atodashi) game.atodashi++;
+    if (res.bousou) game.bousou++;
     game.last[t] = dice.slice();
     game.mon[t] = sm;
     if (res.instant) game.instant = true;
@@ -278,29 +288,47 @@
       } },
       { ms: res.instant ? 1600 : 1500, enter() { // 第2段：ダメージ発表（目3つ・合計ダメージ・シェイク・HPバーが減っていく）
         s1.hidden = true; s2.hidden = false;
-        $('show-who').textContent = `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
+        $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}が暴走！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
         $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
         const dmg = $('show-dmg');
         dmg.className = 'show-dmg size-' + fx.size;
         dmg.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<small>ダメージ</small>`;
-        $('show-calc').textContent = res.instant ? `${NAMES[foe]}のHPをすべて削った！` : formula(res);
-        $('show-hp-name').textContent = `${ICON[foe]} ${NAMES[foe]}`;
+        const extra = $('show-extra'); // あと出しボーナス／暴走のお知らせ
+        extra.hidden = !(res.atodashi || res.bousou);
+        extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
+        extra.textContent = res.bousou ? '暴走！ダメージが自分に！' : res.atodashi ? `あと出しボーナス+${R.ATODASHI_BONUS}！` : '';
+        $('show-calc').textContent = res.instant ? `${NAMES[foe]}のHPをすべて削った！` : calcText(res);
+        $('show-hp-name').textContent = `${ICON[target]} ${NAMES[target]}`;
         replay(s2); replay(dmg);
         shake(fx.shake);
-        const pop = $('f-' + foe).querySelector('.pop');
+        const pop = $('f-' + target).querySelector('.pop');
         pop.hidden = true; void pop.offsetWidth;
         pop.textContent = res.instant ? '一撃必殺！' : '-' + hit.dealt; pop.hidden = false;
         setTimeout(() => { pop.hidden = true; }, 1100);
-        animHp(foe, from, hit.hp, 900);
+        animHp(target, from, hit.hp, 900);
       } }
-    ], () => { // 演出のおわり → 勝敗 か 次のプレイヤーのターン開始バナー
+    ], () => { // 演出のおわり → 勝敗（従来どおりすぐ）か、結果をそのまま止めて「次へ」を待つ
       finishHp();
-      game.busy = false;
-      $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の${sm.name}！ ${formula(res)}`;
-      if (hit.ko) return finish(t);
-      game.turn = foe;
-      showBanner(); // 認識は「振った！」まで止めたまま
+      $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の${sm.name}！ ${res.instant ? formula(res) : calcText(res)}`;
+      if (hit.ko) { $('show').hidden = true; game.busy = false; return finish(winner); }
+      show.classList.add('waiting');
+      $('show-next').hidden = false;
+      setTimeout(() => { if (!$('show-next').hidden) $('show-next').focus(); }, 0);
     });
+  }
+  // 「次へ」：押されたときだけ次のプレイヤーのターン開始バナーへ
+  function nextTurn() {
+    if (phase !== 'attacking' || game.over || $('show-next').hidden) return;
+    $('show-next').hidden = true; $('show').hidden = true; $('show').classList.remove('waiting');
+    game.busy = false;
+    game.turn = 1 - game.turn;
+    showBanner(); // 認識は「振った！」まで止めたまま
+  }
+  // ダメージの内訳：あと出しボーナス・暴走のときはひとこと足す
+  function calcText(res) {
+    if (res.atodashi) return `${formula(res)} ＋ あと出しボーナス${R.ATODASHI_BONUS} ＝ ${res.total}ダメージ`;
+    if (res.bousou) return `${formula(res)}（暴走：自分が受ける）`;
+    return formula(res);
   }
 
   // 演出の進行：各段を ms だけ見せて次へ。演出の上をタップすると、今の段をとばして次へ
@@ -311,12 +339,12 @@
     const next = () => {
       clearTimeout(timer);
       if (++i < steps.length) { steps[i].enter(); timer = setTimeout(next, steps[i].ms); return; }
-      showRun = null; $('show').hidden = true; done();
+      showRun = null; done(); // 演出の画面を閉じるかどうかは done が決める（「次へ」を待つ）
     };
     showRun = { next, stop() { clearTimeout(timer); showRun = null; } };
     next();
   }
-  function endShow() { if (showRun) showRun.stop(); $('show').hidden = true; finishHp(); }
+  function endShow() { if (showRun) showRun.stop(); $('show').hidden = true; $('show-next').hidden = true; $('show').classList.remove('waiting'); finishHp(); }
   const replay = el => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); }; // CSSアニメーションをもう一度
   function shake(level) { // 画面シェイク（1回の攻撃で1回だけ）
     const b = $('screen-battle');
@@ -368,10 +396,13 @@
     game.over = true;
     stopReading('over');
     const instant = !!game.instant;
-    track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
+    // atodashi_bonus / bousou：決着の攻撃があと出しボーナスつきだったか／暴走（自滅）だったか。*_count は対戦全体の回数
+    track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant,
+      atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
     $('screen-result').className = 'screen win-' + GA_P[winner];
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
     $('result-text').textContent = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
+      (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}が暴走して自滅…！　` : '') +
       `${game.turns}ターンで決着　（${PLAYERS[0].short} HP ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} HP ${Math.max(0, game.hp[1])}）`;
     show('screen-result');
   }
@@ -742,7 +773,8 @@
     showStill(); renderRead(); setTimeout(readStill, 0);
   };
   $('btn-input').onclick = openFix;
-  $('show').onclick = () => { if (showRun) showRun.next(); }; // 演出はタップでスキップ
+  $('show').onclick = () => { if (showRun) showRun.next(); }; // 演出はタップでスキップ（終わったら「次へ」を押すまで止まったまま）
+  $('show-next').onclick = e => { e.stopPropagation(); nextTurn(); };
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
   $('fix-ok').onclick = () => {
     if (!fix.every(Boolean)) return;
