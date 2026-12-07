@@ -1,5 +1,6 @@
 // 使い方（Macのターミナル）: cd ~/dice-battle-v2 && /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc tests/run.js
 if (typeof arguments !== 'undefined' && arguments[1]) globalThis.SEED_OFFSET = Number(arguments[1]); // 2番目の引数：乱数の種を変える
+const HOLD_CMP = typeof arguments !== 'undefined' && arguments[2] === 'hold'; // 3番目の引数 hold：手の揺れありで 0.5秒／0.3秒 の安定昇格を比べる（解析が3倍になる）
 load('vision.js'); load('tests/synth.js'); load('tests/cases.js');
 const only = (typeof arguments !== 'undefined' && arguments[0]) ? arguments[0].split(',').map(Number) : null; // 例: -- 0,3 で番号指定（詳細も出る）
 function judge(r, expect) {
@@ -21,6 +22,18 @@ function taps(opt, img, mode, i) {
   return [pt(A, ...jitter(A)), pt(B, ...jitter(B))];
 }
 let P = { ok: 0, safe: 0, wrong: 0 };
+const HC = { 500: { ok: 0, safe: 0, wrong: 0 }, 300: { ok: 0, safe: 0, wrong: 0 } };
+// 手持ちの揺れ：カメラの向き・高さを1枚ごとに少し変えて描き直した3枚を、0.3秒おきに見せる（静止画3回だと待ち時間に関係なく必ず昇格するため）
+function holdCompare(opt, expect, neg, hints, c) {
+  const shake = [[0, 0], [0.8, -0.6], [-0.5, 0.7]];
+  const rs = shake.map(([da, de], k) => k === 0 && c.base ? c.base : DiceVision.analyze(Synth.render(Object.assign({}, opt, { az: (opt.az || 0) + da, el: (opt.el === undefined ? 80 : opt.el) + de })), hints ? { hints } : undefined));
+  for (const hold of [500, 300]) {
+    const st = new DiceVision.Stabilizer({ HOLD: hold }); let rp;
+    rs.forEach((r, k) => { rp = st.apply(r, k * 300); });
+    const kp = neg ? (rp.dice.length === 2 && !rp.unknown.length ? 'wrong' : 'ok') : judge(rp, expect);
+    c['h' + hold + '_' + kp] = (c['h' + hold + '_' + kp] || 0) + 1; HC[hold][kp]++;
+  }
+}
 let T = { ok: 0, safe: 0, wrong: 0, n: 0 }, time = 0;
 function run(g, neg) {
   const c = { ok: 0, safe: 0, wrong: 0 }, notes = [];
@@ -44,13 +57,16 @@ function run(g, neg) {
     c['p_' + kp] = (c['p_' + kp] || 0) + 1; P[kp]++;
     if (gone(rp)) c.p_gone = (c.p_gone || 0) + 1;
     if (kp !== k) notes.push(`昇格で変化 #${i}[${opt.bg}] 正解${expect} 昇格なし${k}→昇格あり${kp}「${rp.dice.map(d => d.value + (d.promoted ? '*' : '')).sort()}${rp.unknown.length ? ' ?' : ''}」`);
+    if (HOLD_CMP) { c.base = r; holdCompare(opt, expect, neg, g.tap ? taps(opt, img, g.tap, i) : null, c); c.base = null; }
     if (k !== 'ok') notes.push(`${k === 'wrong' ? '★WRONG' : 'safe'} #${i}[${opt.bg}] 正解${expect} 結果「${got}」`);
   }
   if (g.before) print(`${g.name}（タップなしだと: OK ${g.before.ok} / 読めず ${g.before.safe} / 誤読 ${g.before.wrong}）`);
   print(`${g.before ? '  → タップあり' : g.name}: OK ${c.ok}/${g.n}  読めず(押せない) ${c.safe}  誤読 ${c.wrong}${c.gone ? `（うち1個が消えた ${c.gone}）` : ''}   ｜安定昇格あり: OK ${c.p_ok || 0}  読めず ${c.p_safe || 0}  誤読 ${c.p_wrong || 0}${c.p_gone ? `（うち1個が消えた ${c.p_gone}）` : ''}`);
+  if (HOLD_CMP) print(`    揺れあり 安定昇格 0.5秒: OK ${c.h500_ok || 0} 読めず ${c.h500_safe || 0} 誤読 ${c.h500_wrong || 0}  ／ 0.3秒: OK ${c.h300_ok || 0} 読めず ${c.h300_safe || 0} 誤読 ${c.h300_wrong || 0}`);
   if (only) notes.forEach(s => print('    ' + s));
   else notes.filter(s => s[0] === '★' || s.includes('→昇格ありwrong')).forEach(s => print('    ' + s));
 }
 const ALL = Cases.GROUPS.map(g => [g, false]).concat(Cases.NEG.map(g => [g, true]), Cases.TAP.map(g => [g, false]), (Cases.RED || []).map(g => [g, false]));
 ALL.forEach(([g, neg], k) => { if (!only || only.includes(k)) run(g, neg); });
 print(`合計 ${T.n}枚: 期待どおり ${T.ok} / 読めず(安全) ${T.safe} / 誤読 ${T.wrong}  ｜安定昇格あり: 期待どおり ${P.ok} / 読めず ${P.safe} / 誤読 ${P.wrong}   解析 平均 ${(time / T.n * 1000).toFixed(1)}ms`);
+if (HOLD_CMP) print(`揺れ合計 ${HC[500].ok} ${HC[500].safe} ${HC[500].wrong} ${HC[300].ok} ${HC[300].safe} ${HC[300].wrong}`);

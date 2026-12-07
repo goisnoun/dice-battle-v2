@@ -35,6 +35,7 @@
   let still = null;           // タップ読み取りで止めた画像 { frames, idx, reading, shaky, hints }
   let shooting = false;
   let unknownSince = 0;       // ライブで「？」が続いている時間の起点
+  let paused = false;         // 攻撃したら次のターン開始まで読み取りを止める（置かれたままの前のサイコロを拾わない）
 
   /* ---------- 画面切り替え ---------- */
   function show(id) {
@@ -53,9 +54,25 @@
     track('game_start', { players: 2, max_hp: MAX_HP });
   }
 
+  // 読み取りの一時停止：カメラ自体は止めず（iPad で止める・つけ直すと重い）、映像を暗くして「読んでいない」と分かるようにし、
+  // フレームの解析だけを止める。再開は次のターン開始（beginTurn）のときだけ
+  function pauseReading() {
+    paused = true;
+    leaveStill();
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    $('stage-pause').hidden = false;
+  }
+  function resumeReading() {
+    paused = false;
+    $('stage-pause').hidden = true;
+  }
+
   function beginTurn() {
+    // まっさらな状態から読む：前のターンの候補・緑・オレンジ（多数決・安定昇格の追跡）をすべて消してから再開
     vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0;
     leaveStill();
+    octx.clearRect(0, 0, overlay.width, overlay.height);
+    resumeReading();
     lockUntil = performance.now() + 1200;
     const t = game.turn, prev = game.last[1 - t];
     const el = $('turn');
@@ -154,6 +171,7 @@
   function attack(dice, method) {
     if (game.busy || game.over) return;
     game.busy = true;
+    pauseReading(); // 攻撃が始まったら次のターン開始まで読み取りを止める
     const t = game.turn, foe = 1 - t, res = calcDamage(dice, game.last[foe]);
     game.turns++;
     track('dice_read', {
@@ -269,6 +287,7 @@
     camera.stream = null; camera.on = false;
     video.srcObject = null;
     leaveStill();
+    resumeReading(); // 画面を離れたら一時停止の幕も片付ける（次の対戦は beginTurn から）
     octx.clearRect(0, 0, overlay.width, overlay.height);
   }
   function stageMsg(text) {
@@ -288,14 +307,14 @@
 
   function step() {
     const vw = video.videoWidth, vh = video.videoHeight, bw = video.clientWidth, bh = video.clientHeight;
-    if (!vw || !vh || !bw || !bh || document.hidden || still || shooting) return; // 止めた画像を見ている間は休む
+    if (paused || !vw || !vh || !bw || !bh || document.hidden || still || shooting) return; // 攻撃後の一時停止中・止めた画像を見ている間は休む
     // 画面に見えている範囲（cover で切り抜かれた部分）だけを解析する
     const c = coverCrop(vw, vh, bw, bh);
     const pw = Math.round(Math.min(VISION.PROC_WIDTH, c.sw)), ph = Math.round(pw * c.sh / c.sw);
     if (proc.width !== pw || proc.height !== ph) { proc.width = pw; proc.height = ph; }
     pctx.drawImage(video, c.sx, c.sy, c.sw, c.sh, 0, 0, pw, ph);
     const t0 = performance.now();
-    const r = stab.apply(analyze(pctx.getImageData(0, 0, pw, ph)), performance.now());
+    const r = stab.apply(analyze(pctx.getImageData(0, 0, pw, ph)), t0); // 時刻は撮った瞬間（解析時間の長短で0.3秒の判定がぶれないように）
     r.ms = performance.now() - t0;
     latest = r;
     if (!confirmed) { // 確認中は読み取り結果を固定（映像の上の表示だけ更新し続ける）
@@ -389,7 +408,7 @@
       if (i < SHOT_FRAMES - 1) await wait(SHOT_GAP);
     }
     shooting = false;
-    if (!frames.length || game.busy || game.over) return;
+    if (!frames.length || paused || game.busy || game.over) return;
     const w = frames[0].width, h = frames[0].height;
     still = { frames, idx: 0, reading: null, shaky: false, hints: tapAt ? [{ x: tapAt.fx * w, y: tapAt.fy * h }] : [] };
     showStill();
@@ -453,7 +472,7 @@
 
   // 映像エリアのタップ：ライブ中ならシャッター（「？」が続いていたらその場所をヒントに）、止めた画像なら場所ヒント
   $('stage').addEventListener('click', e => {
-    if (e.target.closest('button') || !camera.on || game.busy || game.over) return;
+    if (e.target.closest('button') || !camera.on || paused || game.busy || game.over) return;
     const rect = video.getBoundingClientRect();
     const fx = (e.clientX - rect.left) / rect.width, fy = (e.clientY - rect.top) / rect.height;
     if (fx < 0 || fy < 0 || fx > 1 || fy > 1) return;

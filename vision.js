@@ -698,7 +698,8 @@
   // 目の数をそのまま目として緑に昇格させる。パターン照合で決まった目（即・緑）はそのまま。
   // 並びは確かめていないので、昇格した目には promoted: true を付け、画面で印を出して「合ってますか？」で人が確かめる。
   const PROMOTE = {
-    HOLD: 500,          // 目の数が変わらない時間(ms)
+    HOLD: 500,          // 目の数が変わらない時間(ms)。判定が約0.3秒おきなので実際には「続けて3回同じ数」で昇格
+    HOLD_SLACK: 20,     // 判定間隔のゆらぎ（解析時間の差で299msになる等）を許す幅(ms)
     MOVE_STEP: 2.0,     // 1回の判定あたりの中心の移動の上限（目の半径の何倍か）
     MOVE_TOTAL: 3.0,    // 見え始めからの中心の移動の上限（目の半径の何倍か）
     SIZE_CHANGE: 1.3,   // 目の大きさの変化の上限（倍）
@@ -727,7 +728,7 @@
         if (t) { t.taken = true; Object.assign(t, { x: cx, y: cy, r }); }
         else t = { n, x: cx, y: cy, x0: cx, y0: cy, r, since: now, taken: true };
         next.push(t);
-        if (now - t.since >= o.HOLD) promoted.push({ g, cx, cy, r });
+        if (now - t.since >= o.HOLD - o.HOLD_SLACK) promoted.push({ g, cx, cy, r });
       }
       next.forEach(t => { t.taken = false; });
       this.tracks = next;

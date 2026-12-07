@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>サイコロバトル v2</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -66,6 +66,7 @@
     <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（2個まで）</div>
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
+    <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次のターンで再開します</small></div>
     <button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button>
   </div>
 
@@ -166,8 +167,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=9"></script>
-<script src="vision.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="rules.js?v=10"></script>
+<script src="vision.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
