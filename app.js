@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const R = window.DiceRules, { MAX_HP, DICE, PLAYERS, calcDamage, applyDamage, formula, summon, MODE_LABEL } = R;
-  const { VISION, analyze, coverCrop, Vote, Stabilizer } = window.DiceVision;
+  const { VISION, analyze, coverCrop, Vote, Stabilizer, ShonbenWatch } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
   const SHOT_WIDTH = 1280;       // タップ読み取り（静止画）の最大処理幅
@@ -14,6 +14,7 @@
   const TAP_HINT_AFTER = 1500;   // 「？」がこれだけ続いたら「タップしてみて」を出す(ms)
   const vote = new Vote(5, 3);   // 直近5回のうち3回以上同じなら確定
   const stab = new Stabilizer(); // オレンジ「？」でも目の数が0.5秒変わらなければ緑に昇格（フォールバック）
+  const sbw = new ShonbenWatch(); // ションベン：ちょうど2個がきれいに読めた状態が1.5秒続いたら確定（3個の確定フローとは別の追加パス）
   const NAMES = PLAYERS.map(p => p.name);   // ブルーファースト（青の先攻）／レッドセカンド（赤の後攻）
   const ICON = PLAYERS.map(p => p.icon);
   const GA_P = PLAYERS.map(p => p.color);    // GA4 のプレイヤー値（blue / red）
@@ -55,7 +56,7 @@
   /* ---------- 画面切り替え ---------- */
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-    endShow(); $('banner').hidden = true;
+    endShow(); $('banner').hidden = true; $('skipnote').hidden = true;
     if (id === 'screen-start') { renderStart(); drawRoulette(false); }
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
@@ -63,7 +64,7 @@
   const closeModal = id => { $(id).hidden = true; };
 
   function newGame() {
-    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false });
+    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false, skip: [null, null], shonben: 0, skips: 0 });
     disp[0] = disp[1] = MAX_HP;
     show('screen-battle');
     showBanner(); // 最初のターンも、ターン開始バナー →「振った！」から
@@ -101,7 +102,7 @@
 
   function beginTurn() {
     // まっさらな状態から読む：前のターンの候補・緑・オレンジ（多数決・安定昇格の追跡）をすべて消してから再開
-    vote.reset(); stab.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
+    vote.reset(); stab.reset(); sbw.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
     $('banner').hidden = true; $('stage-pause').hidden = true;
@@ -235,29 +236,38 @@
     if (game.busy || game.over || !camera.on || !reading()) return;
     confirmed = null; stable = null; latest = null; unknownSince = 0; held = null;
     leaveStill();
-    vote.reset(); stab.reset();
+    vote.reset(); stab.reset(); sbw.reset();
     rereads++;
     renderRead();
   }
 
   /* ---------- 攻撃（演出は2段：第1段 モンスター出現 → 第2段 ダメージ発表。タップでスキップできる） ---------- */
-  function attack(dice, method) {
+  // opts.shonben：ションベン（読めた2個の合計で役なし攻撃。あと出し・暴走なし。自分の次のターンは1回休み）
+  function attack(dice, method, opts) {
     if (game.busy || game.over) return;
     game.busy = true;
+    const shonben = !!(opts && opts.shonben);
     stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
-    const t = game.turn, foe = 1 - t, sm = summon(calcDamage(dice).yaku); // 役に対応するモンスター（rules.js の対応表から）
-    const res = R.resolveAttack(dice, game.last[foe]); // あと出しボーナス（合計が相手の前の合計を超えたら+3）・暴走（相手の前の目と同じ組み合わせ）
+    const t = game.turn, foe = 1 - t;
+    // あと出しボーナス（合計が相手の前の合計を超えたら+3）・暴走（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
+    const res = shonben ? R.resolveShonben(dice) : R.resolveAttack(dice, game.last[foe]);
+    const sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から。ションベンは役なしの4体から1体）
     const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 暴走したらダメージは自分に
     const hit = applyDamage(game.hp[target], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
     const fx = R.effect(res, hit.dealt);
     const z = R.zukanRegister(zukan, sm.key);     // 初登場なら図鑑に登録
     if (z.isNew) { zukan = z.reg; store.set('chinchiro.zukan', zukan); }
     game.turns++;
+    // ターンスキップ：ヒフミは相手を眠らせ、ションベンは自分が休む（1人1回分まで。決着した攻撃なら関係なし）
+    const skipWho = shonben ? t : R.sleepsFoe(res) ? foe : -1;
+    const skipNew = skipWho >= 0 && !hit.ko && R.addSkip(game.skip, skipWho, shonben ? 'shonben' : 'sleep');
+    if (shonben) { game.shonben++; track('shonben', { player: GA_P[t], dice: dice.join(','), damage: hit.dealt, turn: game.turns }); }
+    if (skipNew) { game.skips++; track('turn_skip', { player: GA_P[t], skipped: GA_P[skipWho], reason: shonben ? 'shonben' : 'hifumi', turn: game.turns }); }
     const chips = method === 'camera' && confirmed ? confirmed.dice.filter(d => d.manual).length : 0;
     track('dice_read', {
       player: GA_P[t], method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
       die1: dice[0], die2: dice[1], die3: dice[2], sum: res.sum, yaku: res.yaku.id, yaku_mult: res.mult, bonus: res.bonus,
-      instant_win: res.instant, atodashi_bonus: res.atodashi, bousou: res.bousou, prev_sum: res.prevSum, monster: sm.name, monster_id: sm.monster.id, monster_new: z.isNew, mode, damage: hit.dealt, rereads,
+      instant_win: res.instant, shonben, atodashi_bonus: res.atodashi, bousou: res.bousou, prev_sum: res.prevSum, monster: sm.name, monster_id: sm.monster.id, monster_new: z.isNew, mode, damage: hit.dealt, rereads,
       read_mode: method !== 'camera' ? method : chips ? 'chip' : still ? (still.hints.length ? 'tap_hint' : 'tap') : 'auto', taps: still ? still.hints.length : 0,
       promoted: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.promoted).length : 0, chips,
       split: method === 'camera' && confirmed ? confirmed.dice.filter(d => d.split).length : 0
@@ -267,17 +277,24 @@
     game.lastAtodashi = res.atodashi; game.lastBousou = res.bousou;
     if (res.atodashi) game.atodashi++;
     if (res.bousou) game.bousou++;
-    game.last[t] = dice.slice();
+    if (!shonben) game.last[t] = dice.slice(); // ションベンの2個は「前の目」にしない（3個と比べられないので、前の目を据え置く）
     game.mon[t] = sm;
     if (res.instant) game.instant = true;
     renderRead();
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の${R.SUMMON_WORD}召喚！`;
 
     const show = $('show'), s1 = $('show-1'), s2 = $('show-2');
-    show.className = 'show p' + t + ' y-' + res.yaku.id + (fx.cutin ? ' cut' : '');
-    runShow([
+    show.className = 'show p' + t + ' y-' + res.yaku.id + (fx.cutin ? ' cut' : '') + (shonben ? ' shonben' : '');
+    $('show-0').hidden = true;
+    runShow((shonben ? [
+      { ms: 1300, enter() { // 第0段（ションベンだけ）：「ションベン！」のカットイン
+        $('show-0').hidden = false; s1.hidden = true; s2.hidden = true;
+        $('show-0-who').textContent = `${ICON[t]} ${NAMES[t]}`;
+        replay($('show-0'));
+      } }
+    ] : []).concat([
       { ms: res.instant ? 1600 : fx.cutin ? 1500 : 1200, enter() { // 第1段：モンスター出現（名前・イラスト・役名・説明文）
-        s1.hidden = false; s2.hidden = true;
+        $('show-0').hidden = true; s1.hidden = false; s2.hidden = true;
         $('show-yaku').textContent = res.instant ? 'ピンゾロ！ 一撃必殺！' : res.yaku.name;
         setArt($('show-art'), sm.monster, mode, true);
         $('show-name').textContent = sm.name;
@@ -287,7 +304,7 @@
         replay(s1);
       } },
       { ms: res.instant ? 1600 : 1500, enter() { // 第2段：ダメージ発表（目3つ・合計ダメージ・シェイク・HPバーが減っていく）
-        s1.hidden = true; s2.hidden = false;
+        $('show-0').hidden = true; s1.hidden = true; s2.hidden = false;
         $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}が暴走！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
         $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
         const dmg = $('show-dmg');
@@ -297,6 +314,10 @@
         extra.hidden = !(res.atodashi || res.bousou);
         extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
         extra.textContent = res.bousou ? '暴走！ダメージが自分に！' : res.atodashi ? `あと出しボーナス+${R.ATODASHI_BONUS}！` : '';
+        const sleep = $('show-sleep'); // ターンスキップのお知らせ（ヒフミ：相手が眠る／ションベン：自分が休む）
+        sleep.hidden = skipWho < 0 || hit.ko;
+        sleep.className = 'show-sleep' + (shonben ? ' shonben' : '');
+        sleep.textContent = shonben ? `💦 ${R.SHONBEN_NOTE}` : `💤 ${R.SLEEP_NOTE}`;
         $('show-calc').textContent = res.instant ? `${NAMES[foe]}のHPをすべて削った！` : calcText(res);
         $('show-hp-name').textContent = `${ICON[target]} ${NAMES[target]}`;
         replay(s2); replay(dmg);
@@ -307,7 +328,7 @@
         setTimeout(() => { pop.hidden = true; }, 1100);
         animHp(target, from, hit.hp, 900);
       } }
-    ], () => { // 演出のおわり → 勝敗（従来どおりすぐ）か、結果をそのまま止めて「次へ」を待つ
+    ]), () => { // 演出のおわり → 勝敗（従来どおりすぐ）か、結果をそのまま止めて「次へ」を待つ
       finishHp();
       $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}の${sm.name}！ ${res.instant ? formula(res) : calcText(res)}`;
       if (hit.ko) { $('show').hidden = true; game.busy = false; return finish(winner); }
@@ -321,8 +342,24 @@
     if (phase !== 'attacking' || game.over || $('show-next').hidden) return;
     $('show-next').hidden = true; $('show').hidden = true; $('show').classList.remove('waiting');
     game.busy = false;
-    game.turn = 1 - game.turn;
-    showBanner(); // 認識は「振った！」まで止めたまま
+    // 次の人に休み（ヒフミで眠った／ションベン）があれば、相手のバナーは出さずに「1回休み」を挟んで同じ人のターンへ
+    const pass = R.passTurn(game.turn, game.skip);
+    game.turn = pass.turn;
+    if (!pass.skipped.length) return showBanner(); // 認識は「振った！」まで止めたまま
+    stopReading('skip');
+    const note = $('skipnote'), who = pass.skipped[0];
+    note.className = 'skipnote' + (who.why === 'shonben' ? ' shonben' : ' sleep');
+    $('skipnote-icon').textContent = who.why === 'shonben' ? '💦' : '💤';
+    $('skipnote-msg').innerHTML = pass.skipped.map(s => `<div>${ICON[s.p]} ${R.skipText(s.p, s.why)}</div>`).join('');
+    $('skipnote-next').textContent = `${ICON[game.turn]} ${NAMES[game.turn]}のターンへ ▶`;
+    note.hidden = false;
+    renderStatus();
+    setTimeout(() => { if (!note.hidden) $('skipnote-next').focus(); }, 0);
+  }
+  function leaveSkipNote() {
+    if ($('skipnote').hidden || game.over) return;
+    $('skipnote').hidden = true;
+    showBanner();
   }
   // ダメージの内訳：あと出しボーナス・暴走のときはひとこと足す
   function calcText(res) {
@@ -375,19 +412,20 @@
   }
 
   // イラスト：assets/monsters/<id>_<mode>.png があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
+  // キッズ版は背景つきの正方形シール絵（第13弾）なので、透過前提にせずカードとして見せる（sticker）。おとな版はこれまでどおり
   // （読み込めなかった画像は覚えておき、同じ画面で何度も取りに行かない。画像を置いたらページを読み込み直すと出る）
   const artMissing = new Set();
   function setArt(box, m, md, known) {
     const src = known ? R.artPath(m.id, md) : '';
     box.dataset.src = src;
     box.classList.toggle('unknown', !known);
-    box.classList.remove('has-img');
+    box.classList.remove('has-img', 'sticker');
     box.innerHTML = '<div class="sil"></div><span class="art-name"></span>';
     box.querySelector('.art-name').textContent = known ? m.name : '？？？';
     if (!known || artMissing.has(src)) return;
     const img = new Image();
     img.alt = m.name;
-    img.onload = () => { if (box.dataset.src !== src) return; box.innerHTML = ''; box.appendChild(img); box.classList.add('has-img'); };
+    img.onload = () => { if (box.dataset.src !== src) return; box.innerHTML = ''; box.appendChild(img); box.classList.add('has-img'); box.classList.toggle('sticker', md === 'kids'); };
     img.onerror = () => artMissing.add(src);
     img.src = src;
   }
@@ -398,7 +436,7 @@
     const instant = !!game.instant;
     // atodashi_bonus / bousou：決着の攻撃があと出しボーナスつきだったか／暴走（自滅）だったか。*_count は対戦全体の回数
     track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant,
-      atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
+      atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, shonben_count: game.shonben, skip_count: game.skips, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
     $('screen-result').className = 'screen win-' + GA_P[winner];
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
     $('result-text').textContent = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
@@ -515,7 +553,10 @@
       stable = v ? v.reading : null;
       if (stable && judge(stable).ok && !game.busy && !game.over && !held && reading()) confirmed = stable; // 3個とも緑で確定した瞬間に確認状態へ
       if (stable && stable.unknown.length) { if (!unknownSince) unknownSince = performance.now(); } else unknownSince = 0;
-    }
+      // ションベン：3個が確定しないまま、ちょうど2個だけがきれいに読めた状態が1.5秒続いたら確定（取り消し・手直しはしない）
+      const sb = !confirmed && !held && !game.busy && !game.over && reading() ? sbw.push(r, t0) : (sbw.reset(), null);
+      if (sb) { draw(r, bw, bh); return attack(sb.dice, 'camera', { shonben: true }); }
+    } else sbw.reset();
     draw(r, bw, bh);
     if (!game.busy && !game.over) renderRead();
   }
@@ -648,7 +689,7 @@
     }
   }
   function leaveStill() {
-    still = null;
+    still = null; sbw.reset(); // 止めた画像の間は数えていないので、ションベンの継続も最初から
     $('still').hidden = true; $('still-tag').hidden = true; $('btn-clear-taps').hidden = true;
     octx.clearRect(0, 0, overlay.width, overlay.height);
   }
@@ -775,6 +816,7 @@
   $('btn-input').onclick = openFix;
   $('show').onclick = () => { if (showRun) showRun.next(); }; // 演出はタップでスキップ（終わったら「次へ」を押すまで止まったまま）
   $('show-next').onclick = e => { e.stopPropagation(); nextTurn(); };
+  $('skipnote-next').onclick = leaveSkipNote;
   $('fix-cancel').onclick = () => closeModal('dlg-fix');
   $('fix-ok').onclick = () => {
     if (!fix.every(Boolean)) return;

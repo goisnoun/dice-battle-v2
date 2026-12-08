@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 <script>
   // ===== GA4 =====  ★測定IDを作ったら、ここを差し替える
   var GA_MEASUREMENT_ID = 'G-XXXXXXX';
@@ -33,7 +33,7 @@
       <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
       <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2</b></li>
       <li>目あり（ペア＋1個）：合計 ＋ 残りの目</li>
-      <li>ヒフミ（1・2・3）は <b>×0.5</b>…</li>
+      <li>ヒフミ（1・2・3）は <b>×0.5</b>…でも相手を眠らせて <b>1回休み</b></li>
       <li>直前のターンの合計を超えたら <b>あと出しボーナス＋3</b>／直前のターンと同じ目なら <b>暴走</b>（自分にダメージ）</li>
     </ul>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
@@ -99,8 +99,11 @@
   </div>
 
   <!-- 攻撃演出（2段）：第1段 モンスター出現（名前・イラスト・役名・説明文）→ 第2段 ダメージ発表（目3つ・合計ダメージ・HPバー）。タップでスキップ
-       ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す -->
+       ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す。ションベンは第1段の前に「ションベン！」のカットイン（第0段） -->
   <div id="show" class="show" hidden>
+    <div id="show-0" class="show-step s0" hidden>
+      <div class="shonben-band"><div id="show-0-who" class="shonben-who"></div><div class="shonben-word">💦 ションベン！</div><div class="shonben-sub">サイコロがお椀から飛び出した！</div></div>
+    </div>
     <div id="show-1" class="show-step s1">
       <div class="show-band">
         <div id="show-yaku" class="show-yaku"></div>
@@ -116,6 +119,7 @@
       <div id="show-dice" class="show-dice"></div>
       <div id="show-dmg" class="show-dmg"></div>
       <div id="show-extra" class="show-extra" hidden></div>
+      <div id="show-sleep" class="show-sleep" hidden></div>
       <div id="show-calc" class="show-calc"></div>
       <div class="show-hp"><span id="show-hp-name"></span><div class="hpbar big"><div id="show-hp-fill" class="hpfill"></div></div><b id="show-hp-num"></b></div>
     </div>
@@ -132,6 +136,13 @@
     <div class="banner-sub">サイコロを取る・振るあいだは読み取りをお休みしています</div>
     <button id="btn-rolled" class="btn big banner-btn">🎲 振った！</button>
     <div class="banner-hp" id="banner-hp"></div>
+  </div>
+
+  <!-- 1回休み（ヒフミで眠った／ションベン）：休む人のバナーは出さず、これを挟んで同じ人のターン開始バナーへ -->
+  <div id="skipnote" class="skipnote" hidden>
+    <div id="skipnote-icon" class="skipnote-icon"></div>
+    <div id="skipnote-msg" class="skipnote-msg"></div>
+    <button id="skipnote-next" class="btn big banner-btn"></button>
   </div>
 </section>
 
@@ -213,9 +224,10 @@
       <li><b>シゴロ</b>（4・5・6）：×2</li>
       <li><b>目あり</b>（2つが同じ＋残り1個）：合計 ＋ 残りの目の数</li>
       <li><b>役なし</b>：×1</li>
-      <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）</li>
+      <li><b>ヒフミ</b>（1・2・3）：×0.5（半減。端数は切り上げ）。そのかわり、スヤスーヤンの眠りで<b>相手の次のターンを1回休み</b>にする（もう一度自分のターン）</li>
       <li><b>あと出しボーナス</b>：自分の目の合計が、直前のターン（もう1人）に出た目の合計を<b>超えたら</b>（同点はなし）、ダメージ＋3（役の計算のあとに足す。先攻の最初のターンはなし）</li>
       <li><b>暴走</b>：自分の3つの目が、直前のターン（もう1人）に出た3つの目と<b>同じ組み合わせ</b>（順番は関係なし）だと召喚が暴走！ そのダメージを<b>自分が受ける</b>（ボーナスなし）。自分のHPが0になったら負け</li>
+      <li><b>ションベン</b>：サイコロがお椀の外に飛び出して、カメラに<b>2個しか映らない</b>まま1.5秒たつと「ションベン！」。2個の目の合計だけの役なし攻撃（ボーナス・暴走なし）になり、<b>自分の次のターンは1回休み</b></li>
     </ul>
     <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。スタート画面で「キッズ／おとな」を選ぶと、モンスターの説明文が変わります。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
@@ -240,8 +252,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=16"></script>
-<script src="vision.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="rules.js?v=17"></script>
+<script src="vision.js?v=17"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>

@@ -841,5 +841,42 @@
     }
   }
 
-  root.DiceVision = { VISION, PROMOTE, analyze, coverCrop, Vote, Stabilizer, readingKey };
+  /* ---------- ションベン（第12弾：3個目がお椀の外に飛び出した） ---------- */
+  // 3個の確定フローとは別の追加パス。「ちょうど2個がきれいに読めて、説明のつかない目が残っていない」読み取りだけを候補にし、
+  // それが HOLD ミリ秒（通常の確定 0.5秒より長い 1.5秒）続いたら確定する。誤判定でペナルティにならないよう、曖昧なら候補にしない：
+  //  - 「？」が1つでもある／2個のどちらかが安定昇格・目の数ボタン・分け直しで決めた目（並びを確かめていない）
+  //  - 2個のすぐ近く（面の大きさの3倍以内）に、どの面にも入らない「目と同じくらいの点」がある
+  //    （傾いて立てかかったサイコロの側面・乗り上げて隠れたサイコロの一部かもしれない。合成テストの誤候補はすべてこれだった）
+  //  - 2個の見かけの大きさが大きく違う（上に乗ったサイコロはカメラに近く、大きく写る）
+  const SHONBEN = {
+    HOLD: 1500,         // 候補が続かないといけない時間(ms)
+    HOLD_SLACK: 20,     // 判定間隔のゆらぎ
+    NEAR: 3.0,          // 説明のつかない点を探す範囲（面の大きさの何倍か）
+    PIP_LIKE: 0.55,     // 黒い目の半径のこれ倍以上の点は「目かもしれない」
+    SIZE_RATIO: 1.3     // 2個の大きさの比の上限（1の面は大きさの見積もりが粗いので比べない）
+  };
+  function shonbenCandidate(r) {
+    if (!r || r.dice.length !== 2 || r.unknown.length) return false;
+    if (r.dice.some(d => d.promoted || d.manual || d.split || !d.size)) return false;
+    const blacks = [].concat(...r.dice.map(d => d.pips)).filter(p => !p.red);
+    const ref = blacks.length ? median(blacks.map(p => p.r)) : median(r.dice.map(d => d.pips[0].r)) / 2.6;
+    const near = p => r.dice.some(d => Math.hypot(p.x - d.center[0], p.y - d.center[1]) < SHONBEN.NEAR * d.size);
+    if ((r.ignored || []).some(p => p.r >= SHONBEN.PIP_LIKE * ref && near(p))) return false;
+    const sized = r.dice.filter(d => d.value !== 1).map(d => d.size);
+    if (sized.length === 2 && Math.max(...sized) / Math.min(...sized) > SHONBEN.SIZE_RATIO) return false;
+    return true;
+  }
+  // 候補が同じ2つの目のまま HOLD ミリ秒続いたら { dice: [目, 目] } を返す。候補でない読み取りが1回でも来たら最初から
+  class ShonbenWatch {
+    constructor(opts) { this.o = Object.assign({}, SHONBEN, opts); this.reset(); }
+    reset() { this.key = null; this.since = 0; }
+    push(r, now) {
+      if (!shonbenCandidate(r)) { this.reset(); return null; }
+      const dice = r.dice.map(d => d.value).sort((a, b) => a - b), key = dice.join(',');
+      if (key !== this.key) { this.key = key; this.since = now; }
+      return now - this.since >= this.o.HOLD - this.o.HOLD_SLACK ? { dice } : null;
+    }
+  }
+
+  root.DiceVision = { VISION, PROMOTE, SHONBEN, analyze, coverCrop, Vote, Stabilizer, readingKey, shonbenCandidate, ShonbenWatch };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

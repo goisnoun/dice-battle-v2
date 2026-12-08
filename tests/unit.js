@@ -175,4 +175,49 @@ for (const flag of ['multi', 'edge', 'partial']) {
   eq(flag + ' は昇格しない', st.apply(F(), 600).unknown.length, 1);
 }
 eq('数えるのは既定で3個', DiceVision.VISION.DICE, 3);
+// 第12弾：ションベン（2個だけ読めた状態が1.5秒続いたら確定）とターンスキップ
+{
+  const { resolveShonben, sleepsFoe, addSkip, passTurn, skipText, resolveAttack } = DiceRules;
+  const s = resolveShonben([3, 5]);
+  eq("ションベン：2個の合計がそのままダメージ（役なし）", [s.sum, s.damage, s.total, s.yaku.id, s.mult, s.instant], [8, 8, 8, "none", 1, false]);
+  eq("ションベン：あと出しボーナス・暴走は付かない", [s.atodashi, s.bousou, s.prev], [false, false, null]);
+  eq("ションベンの内訳", formula(s), "ションベン！ 2個の合計8 ＝ 8ダメージ");
+  eq("ションベンでも applyDamage はふつうに引く", applyDamage(20, s), { hp: 12, dealt: 8, ko: false });
+  eq("ションベン：役なしの4体（から1体）を召喚", [0, 0.3, 0.6, 0.99].map(r => summon(s.yaku, r).key).every(k => /^none/.test(k)), true);
+  eq("ションベンは相手を眠らせない", sleepsFoe(s), false);
+  eq("ヒフミは相手を眠らせる", sleepsFoe(resolveAttack([3, 1, 2], [4, 4, 1])), true);
+  eq("ヒフミ以外は眠らせない", [[1, 1, 1], [2, 2, 2], [4, 5, 6], [1, 1, 3], [1, 3, 6]].map(d => sleepsFoe(resolveAttack(d))), [false, false, false, false, false]);
+  eq("ヒフミのダメージ計算は従来どおり（×0.5切り上げ）", resolveAttack([1, 2, 3]).damage, 3);
+  const sk = [null, null];
+  eq("休みは1人1回分まで（2回目は重ならない）", [addSkip(sk, 1, "sleep"), addSkip(sk, 1, "sleep"), sk], [true, false, [null, "sleep"]]);
+  eq("相手が休み → 同じ人がもう一度（休みは消化）", [passTurn(0, sk), sk], [{ turn: 0, skipped: [{ p: 1, why: "sleep" }] }, [null, null]]);
+  eq("休みが無ければふつうに交代", passTurn(0, [null, null]), { turn: 1, skipped: [] });
+  const sk2 = ["shonben", null];
+  eq("ションベンした人は次の自分の番を休む", [passTurn(1, sk2), sk2], [{ turn: 1, skipped: [{ p: 0, why: "shonben" }] }, [null, null]]);
+  const sk3 = ["shonben", "sleep"];
+  eq("2人とも休みなら両方消化してふつうに交代", [passTurn(0, sk3), sk3], [{ turn: 1, skipped: [{ p: 1, why: "sleep" }, { p: 0, why: "shonben" }] }, [null, null]]);
+  eq("休みの文言", [skipText(1, "sleep"), skipText(0, "shonben")], ["レッドは眠っている…1回休み！", "ブルーはションベンで1回休み！"]);
+}
+{
+  const { shonbenCandidate, ShonbenWatch } = DiceVision;
+  const pp = (x, y, r, red) => ({ x, y, r, red: !!red });
+  const die = (v, cx, cy, o) => Object.assign({ value: v, center: [cx, cy], size: 100, pips: Array.from({ length: v }, (_, k) => pp(cx + k * 5, cy, v === 1 ? 26 : 10, v === 1)) }, o);
+  const RD = (dice, o) => Object.assign({ dice, unknown: [], ignored: [] }, o);
+  eq("ちょうど2個・「？」なし・余りなし → 候補", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100)])), true);
+  eq("赤い1を含む2個も候補", shonbenCandidate(RD([die(1, 100, 100), die(5, 300, 100)])), true);
+  eq("3個読めたら候補にしない", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100), die(2, 500, 100)])), false);
+  eq("「？」があれば候補にしない", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100)], { unknown: [{ pips: [pp(500, 100, 10)] }] })), false);
+  eq("安定昇格・目の数ボタン・分け直しの目は候補にしない", ["promoted", "manual", "split"].map(f => shonbenCandidate(RD([die(3, 100, 100, { [f]: true }), die(5, 300, 100)]))), [false, false, false]);
+  eq("すぐ近くに説明のつかない目がある（立てかかり・乗り上げの疑い）→ 候補にしない", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100)], { ignored: [pp(160, 220, 9)] })), false);
+  eq("遠くの点・小さなゴミは気にしない", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100)], { ignored: [pp(900, 900, 10), pp(150, 150, 3)] })), true);
+  eq("大きさが大きく違う2個（上に乗ったサイコロの疑い）→ 候補にしない", shonbenCandidate(RD([die(3, 100, 100), die(5, 300, 100, { size: 140 })])), false);
+  const w = new ShonbenWatch(), two = () => RD([die(3, 100, 100), die(5, 300, 100)]);
+  eq("1.5秒たつまでは確定しない", [0, 300, 600, 900, 1200].map(t => w.push(two(), t)), [null, null, null, null, null]);
+  eq("1.5秒続いたら確定（目は小さい順）", w.push(two(), 1500), { dice: [3, 5] });
+  w.reset(); w.push(two(), 0); w.push(two(), 900); w.push(RD([die(3, 100, 100)]), 1200);
+  eq("途中で1回でも候補でなくなったら最初から", [w.push(two(), 1500), w.push(two(), 2700), w.push(two(), 3000)], [null, null, { dice: [3, 5] }]);
+  w.reset(); w.push(two(), 0); w.push(two(), 900);
+  eq("目が変わったら最初から", [w.push(RD([die(2, 100, 100), die(5, 300, 100)]), 1500), w.push(RD([die(2, 100, 100), die(5, 300, 100)]), 3000)], [null, { dice: [2, 5] }]);
+  eq("ションベンの確定は通常（0.5秒）より長い1.5秒", [DiceVision.SHONBEN.HOLD, DiceVision.PROMOTE.HOLD], [1500, 500]);
+}
 print(`単体テスト ${n - fail}/${n} 合格`);

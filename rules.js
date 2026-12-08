@@ -57,11 +57,41 @@
     if (out.atodashi) out.total = r.damage + ATODASHI_BONUS;
     return out;
   }
+  /* ---------- ションベン・ターンスキップ（第12弾） ---------- */
+  // ションベン：3個目がお椀の外に飛び出した反則。読めた2個の目の合計をそのままダメージにする「役なし攻撃」（即敗北ではない）。
+  // あと出しボーナス・暴走はどちらも付かない（相手の前の目は3個なので比べない）。さらに、ションベンした人の次のターンは1回休み
+  function resolveShonben(two) {
+    const sum = sumOf(two);
+    return { dice: two.slice(), sum, yaku: { id: 'none', name: '役なし', mult: 1 }, mult: 1, bonus: 0, damage: sum, instant: false,
+      prev: null, prevSum: null, atodashi: false, bousou: false, total: sum, shonben: true };
+  }
+  // ターンスキップ：ヒフミ（スヤスーヤンの眠り）を出すと相手が、ションベンすると自分が、次の自分のターンを1回休む。
+  // skip は [ブルー, レッド] それぞれ null か理由（'sleep' / 'shonben'）。1人につき1回分まで（重ならない）
+  const sleepsFoe = r => !r.shonben && !r.instant && r.yaku.id === 'hifumi';
+  function addSkip(skip, p, why) { // 新しく休みが決まったら true（もう決まっていたら何もしない）
+    if (skip[p]) return false;
+    skip[p] = why; return true;
+  }
+  // 「次へ」で交代するとき：次の人に休みがあれば消化して、同じ人がもう一度。
+  // 2人とも休みが残っていたら両方消化して、ふつうに交代（どちらも1回ずつ休んだのと同じ）。{ turn, skipped: [休んだ人…] }
+  function passTurn(cur, skip) {
+    const nxt = 1 - cur;
+    if (!skip[nxt]) return { turn: nxt, skipped: [] };
+    const out = [{ p: nxt, why: skip[nxt] }]; skip[nxt] = null;
+    if (!skip[cur]) return { turn: cur, skipped: out };
+    out.push({ p: cur, why: skip[cur] }); skip[cur] = null;
+    return { turn: nxt, skipped: out };
+  }
+  const skipText = (p, why) => why === 'shonben' ? `${PLAYERS[p].short}はションベンで1回休み！` : `${PLAYERS[p].short}は眠っている…1回休み！`;
+  const SLEEP_NOTE = '相手を眠らせた！次のターンはお休み';
+  const SHONBEN_NOTE = 'ションベンの罰：次の自分のターンはお休み';
+
   // ターン中の表示：「レッドの前の合計：12　超えれば+3ダメージ！」（前の目が無ければ空）
   const atodashiText = (foeShort, prev) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば+${ATODASHI_BONUS}ダメージ！` : '';
 
   // 計算の内訳（画面表示用）例: "シゴロ！ 合計15 ×2 ＝ 30ダメージ"
   function formula(r) {
+    if (r.shonben) return `ションベン！ 2個の合計${r.sum} ＝ ${r.damage}ダメージ`;
     if (r.instant) return 'ピンゾロ！ 一撃必殺！（HPをすべて削る）';
     const head = r.yaku.id === 'none' ? '役なし' : r.yaku.name + '！';
     if (r.yaku.id === 'me') return `${head} 合計${r.sum} ＋ 目${r.bonus} ＝ ${r.damage}ダメージ`;
@@ -177,5 +207,5 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, sleepsFoe, addSkip, passTurn, skipText, SLEEP_NOTE, SHONBEN_NOTE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

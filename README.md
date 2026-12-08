@@ -56,7 +56,7 @@ iPad でカメラを使う方法（どちらか）：
 - 第7弾まではピンゾロが「合計3 ×5 ＝ 15」で、2のゾロ目（18）より弱かったため、第8弾で一撃必殺に変更
 - モンスターは確定版19体（第8弾で名称変更：ゴチサマ→ごちゴッド、ニョーウイング→ボーコーゴー、ダジャレっクス→ダジャレックス、ヨッパライオン→コエデッカ、ムチャブリ→ムチャブリン、クライング→クライクライ）。名前・役・**キッズ向け説明・おとな向け説明** は `rules.js` の **`MONSTERS`（1か所）** にまとめてあり、召喚バナー・図鑑・GA4 の `monster` はすべてこの表から引く
 - **攻撃演出（2段・タップでスキップ）**：第1段＝モンスター出現（名前を大きく・イラスト・役名・召喚の文言・今のモードの説明文。初登場なら「📖 図鑑に登録！」）。ピンゾロ・ゾロ目・シゴロ（必殺技）はカットインの帯で出す。第2段＝ダメージ発表（目3つと合計ダメージを大きく。数字はポップ表示で、倍率が高いほど大きい＝ゾロ目・ピンゾロは特大。画面シェイクはダメージに応じて小〜大で1回だけ。HPバーは減っていく過程を見せる。ピンゾロは「一撃必殺！」でHPを0まで減らす）。各段 1.2〜1.6秒、タップで次の段へ。第2段のあとは自動で進まず、結果を表示したまま「次へ ▶」を待つ。そのターンのあいだ、各プレイヤーの欄に「召喚中：○○」と出す
-- **イラスト**：`assets/monsters/<モンスターID>_kids.png` / `_adult.png`（IDは `MONSTERS` の `id`。一覧は [assets/monsters/README.md](assets/monsters/README.md)）があれば、召喚演出と図鑑に表示。無いモンスターは名前＋シルエットの仮表示。モードで kids／adult を切り替える。読み込めなかった画像は同じ画面のあいだは取りに行かないので、置いたらページを読み込み直す
+- **イラスト**：`assets/monsters/<モンスターID>_kids.png` / `_adult.png`（IDは `MONSTERS` の `id`。一覧は [assets/monsters/README.md](assets/monsters/README.md)）があれば、召喚演出と図鑑に表示。無いモンスターは名前＋シルエットの仮表示。第13弾でキッズ版19体（背景つきのシール絵・仮採用）を配置し、キッズ版は角丸・影つきのカードとして縦横比のまま表示する。おとな版はまだ無いので仮表示のまま。モードで kids／adult を切り替える。読み込めなかった画像は同じ画面のあいだは取りに行かないので、置いたらページを読み込み直す
 - **モード別の雰囲気**：キッズ＝ビビッド・太い輪郭、おとな＝落ち着いた居酒屋っぽい配色・手書き風の書体（端末にある書体を使う）。配色・バナー・ボタンから寄せている
 - **キッズ／おとなモード**：スタート画面で選ぶ（localStorage `chinchiro.mode` に保存して次回も引き継ぐ）。名前とロスターは共通で、切り替わるのは説明文（と将来のイラスト）だけ
 - **モンスター図鑑**：スタート画面とメニューから開く。No.／名前／役のリストと登録数（例 8/19）・進捗バー。バトルで初登場したときに自動登録（localStorage `chinchiro.zukan`）。未登録は名前「？？？」で役だけヒント、詳細は「まだ出会っていない…」。詳細のキッズ／おとなボタンは見るだけの切替（保存したモードは変えない）
@@ -64,6 +64,8 @@ iPad でカメラを使う方法（どちらか）：
 - 第6弾の「大きいサイコロ×2」オプションは第7弾で廃止（2026-12-05 決定。3個でサイズ違いだと「いちばん大きい」が2つになる場合があり、2倍ルールが決められないため）
 - **あと出しボーナス**（第11弾）：自分の目の合計が、相手が直前のターンに出した目の合計を **超えたら**（同点なし）、通常のダメージのあとに **+3**（例：シゴロ15×2＝30 → 33）。先攻の最初のターンは対象外。ピンゾロは関係なく一撃必殺。ターン開始バナーと認識中の画面上部に「レッドの前の合計：12　超えれば+3ダメージ！」と出し、達成したら第2段に「あと出しボーナス+3！」
 - **暴走**（第11弾）：自分の3つの目が相手の直前の3つの目と **同じ組み合わせ**（順不同）だと、通常のダメージを **自分が受ける**（ボーナスなし）。それで自分のHPが0なら負け。第1段はふつうに召喚（図鑑にも登録）、第2段に「暴走！ダメージが自分に！」と出して自分のHPバーを減らす。判定は `rules.js` の `resolveAttack(dice, prev)`
+- **ションベン**（第12弾）：3個目がお椀の外に飛び出した反則。カメラが **ちょうど2個だけ** をきれいに読み（「？」なし・説明のつかない目の残りなし）、その状態が **1.5秒** 続いたら確定（3個の確定 0.5秒より長く見る）。確定したら「💦 ションベン！」のカットイン → 読めた **2個の合計がそのままダメージの役なし攻撃**（役なし4体から1体を召喚・図鑑にも登録）。あと出しボーナス・暴走は付かず、「前の目」も更新しない（据え置き）。さらに **ションベンした人の次の自分のターンは1回休み**。即敗北ではない。確定後の取り消し・手直しはしない。2個に見えても、すぐ近くに目のような点が残っている（傾いて立てかかった・乗り上げて隠れたサイコロの疑い）、大きさが大きく違う、安定昇格・目の数ボタンで決めた目がある、といった曖昧なときは確定せず、読み取りを続ける（判定は `vision.js` の `shonbenCandidate` / `ShonbenWatch`、ダメージは `rules.js` の `resolveShonben`）
+- **ターンスキップ**（第12弾）：**ヒフミ** を出すと（ダメージは従来どおり ×0.5）、スヤスーヤンの眠りで **相手の次のターンを1回休み** にする。第2段に「💤 相手を眠らせた！次のターンはお休み」。「次へ ▶」を押すと、休む人のターン開始バナーは出さず「レッドは眠っている…1回休み！」（ションベンは「ブルーはションベンで1回休み！」）を挟んで、同じ人のターン開始バナーへ。休みは1人1回分まで（重ならない）。休んだ人の「前の目」は最後に実際に出した目のまま据え置き、続けて攻撃する人のあと出し・暴走はその目と比べる。追加のターンでもう一度ヒフミが出たら、また相手を眠らせる。2人とも休みが残っていたら、両方消化してふつうに交代（`rules.js` の `passTurn`）
 - HP が 0 になったら負け
 
 ## 画面の動き
@@ -143,13 +145,15 @@ var GA_MEASUREMENT_ID = 'G-XXXXXXX'; // ← ★ここを差し替える
 | イベント | タイミング | パラメータ |
 |---|---|---|
 | `game_start` | 対戦開始 | `players`, `max_hp`, `mode`（kids / adult） |
-| `dice_read` | 攻撃したとき | `player`(blue / red), `method`(camera / manual), `turn`, `dice_count`（3）, `dice`(例 `3,5,1`), `die1`, `die2`, `die3`, `sum`, `yaku`（pinzoro / zorome / shigoro / me / none / hifumi）, `yaku_mult`（ピンゾロは null）, `bonus`（目ありの追加ダメージ）, `instant_win`（ピンゾロの一撃必殺なら true）, `atodashi_bonus`（あと出しボーナス+3が付いたら true）, `bousou`（暴走したら true）, `prev_sum`（相手の前の合計。先攻の最初は null）, `monster`（召喚されたモンスター名）, `monster_id`, `monster_new`（図鑑に初登録なら true）, `mode`, `damage`（実際に削ったHP。ボーナス込み。一撃必殺は相手の残りHP、暴走は自分が受けた量）, `rereads`（そのターンに「読み取り直す」を押した回数）, `read_mode`（auto＝自動 / tap＝タップ読み取り / tap_hint＝場所ヒントつき / chip＝目の数チップ / edited / manual）, `taps`（場所ヒントの数）, `promoted`（安定昇格で決めた目の数 0〜3）, `chips`（目の数チップで決めた目の数）, `split`（3個前提の分け直しで決めた目の数） |
-| `battle_result` | 決着 | `winner`(blue / red), `turns`, `instant_win`（ピンゾロ一撃必殺で決着なら true）, `atodashi_bonus`（決着の攻撃があと出しボーナスつきなら true）, `bousou`（暴走による自滅で決着なら true）, `atodashi_count`・`bousou_count`（その対戦で起きた回数）, `hp_blue`, `hp_red` |
+| `dice_read` | 攻撃したとき | `player`(blue / red), `method`(camera / manual), `turn`, `dice_count`（3）, `dice`(例 `3,5,1`), `die1`, `die2`, `die3`, `sum`, `yaku`（pinzoro / zorome / shigoro / me / none / hifumi）, `yaku_mult`（ピンゾロは null）, `bonus`（目ありの追加ダメージ）, `instant_win`（ピンゾロの一撃必殺なら true）, `atodashi_bonus`（あと出しボーナス+3が付いたら true）, `bousou`（暴走したら true）, `prev_sum`（相手の前の合計。先攻の最初は null）, `shonben`（ションベンの攻撃なら true。このとき `dice_count` は 2、`die3` は無し）, `monster`（召喚されたモンスター名）, `monster_id`, `monster_new`（図鑑に初登録なら true）, `mode`, `damage`（実際に削ったHP。ボーナス込み。一撃必殺は相手の残りHP、暴走は自分が受けた量）, `rereads`（そのターンに「読み取り直す」を押した回数）, `read_mode`（auto＝自動 / tap＝タップ読み取り / tap_hint＝場所ヒントつき / chip＝目の数チップ / edited / manual）, `taps`（場所ヒントの数）, `promoted`（安定昇格で決めた目の数 0〜3）, `chips`（目の数チップで決めた目の数）, `split`（3個前提の分け直しで決めた目の数） |
+| `battle_result` | 決着 | `winner`(blue / red), `turns`, `instant_win`（ピンゾロ一撃必殺で決着なら true）, `atodashi_bonus`（決着の攻撃があと出しボーナスつきなら true）, `bousou`（暴走による自滅で決着なら true）, `atodashi_count`・`bousou_count`・`shonben_count`・`skip_count`（その対戦で起きた回数）, `hp_blue`, `hp_red` |
+| `shonben` | ションベンが確定した | `player`（ションベンした人 blue / red）, `dice`（読めた2個 例 `3,5`）, `damage`, `turn` |
+| `turn_skip` | 1回休みが新しく決まった（すでに休みが決まっている人には出ない） | `player`（休みにさせた人＝ヒフミを出した人／ションベンした本人）, `skipped`（休む人）, `reason`（hifumi / shonben）, `turn` |
 | `zukan_open` | 図鑑を開いた | `registered`（登録数）, `total`（19） |
 | `roulette_shown` | 先攻決めルーレットのお題が出た（スタート画面を開いたとき・やり直しのあと） | `topic`（お題の文言）, `reroll`（やり直しで出たなら true） |
 | `roulette_reroll` | ルーレットの「やり直し」を押した | `from`（それまで出ていたお題） |
 
-第6弾で変えたパラメータ：`player`・`winner` の `enemy` → `opponent`、`hp_enemy` → `hp_opponent`（「敵」という表現をやめたため）。`same_mult`・`link_mult` は廃止（役に一本化）し、`yaku`・`yaku_mult`・`bonus`・`die3`・`dice_count`・`chips`・`split` を追加。第7弾で `big` を廃止し、`monster` を追加。第8弾で `instant_win`・`monster_new`・`mode` と `zukan_open` を追加。第9弾で `player`・`winner` を blue / red に、`hp_you`・`hp_opponent` を `hp_blue`・`hp_red` に変更（「あなた／相手」の廃止）。`battle_result` の `result` は廃止、`monster_id` を追加。`method` の edited は無くなった（目を直すボタンの廃止）。第10弾で `roulette_shown`・`roulette_reroll` を追加。第11弾で `dice_read` に `atodashi_bonus`・`bousou`・`prev_sum`、`battle_result` に `atodashi_bonus`・`bousou`・`atodashi_count`・`bousou_count` を追加。
+第6弾で変えたパラメータ：`player`・`winner` の `enemy` → `opponent`、`hp_enemy` → `hp_opponent`（「敵」という表現をやめたため）。`same_mult`・`link_mult` は廃止（役に一本化）し、`yaku`・`yaku_mult`・`bonus`・`die3`・`dice_count`・`chips`・`split` を追加。第7弾で `big` を廃止し、`monster` を追加。第8弾で `instant_win`・`monster_new`・`mode` と `zukan_open` を追加。第9弾で `player`・`winner` を blue / red に、`hp_you`・`hp_opponent` を `hp_blue`・`hp_red` に変更（「あなた／相手」の廃止）。`battle_result` の `result` は廃止、`monster_id` を追加。`method` の edited は無くなった（目を直すボタンの廃止）。第10弾で `roulette_shown`・`roulette_reroll` を追加。第11弾で `dice_read` に `atodashi_bonus`・`bousou`・`prev_sum`、`battle_result` に `atodashi_bonus`・`bousou`・`atodashi_count`・`bousou_count` を追加。第12弾で `shonben`・`turn_skip` を追加し、`dice_read` に `shonben`、`battle_result` に `shonben_count`・`skip_count` を追加。
 
 Console には `[GA4] dice_read {...}` の形で出ます。
 
