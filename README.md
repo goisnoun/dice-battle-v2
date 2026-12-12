@@ -138,10 +138,10 @@ $J tests/run.js -- 45       # 1グループだけ（番号指定。45 が3個の
 
 ## GA4（アクセス解析）
 
-`index.html` の `<head>` の次の1行を、作成した測定IDに差し替えてください。`G-XXXXXXX` のままなら GA は読み込まず、Console にだけ出します。
+測定IDは **`G-T4BNXR0NY3`**（2026-12-13 設定）。`index.html` の `<head>` の次の1行で指定しています。`G-XXXXXXX`（Xが4つ以上）にすると GA は読み込まず、Console にだけ出します（手元でテストするとき用）。
 
 ```js
-var GA_MEASUREMENT_ID = 'G-XXXXXXX'; // ← ★ここを差し替える
+var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3'; // 変えるときはここを差し替える
 ```
 
 | イベント | タイミング | パラメータ |
