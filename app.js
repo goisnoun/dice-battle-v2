@@ -89,9 +89,9 @@
     $('banner-msg').textContent = R.bannerText(t);
     $('banner-hp').textContent = `HP　${PLAYERS[0].short} ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} ${Math.max(0, game.hp[1])}` +
       (game.mon[foe] ? `　（${NAMES[foe]}の${game.mon[foe].name}が待ちかまえている）` : '');
-    const prev = game.last[foe]; // あと出しボーナス・暴走の目安：相手が直前のターンに出した目
+    const prev = game.last[foe]; // 出目越え・天丼の目安：相手が直前のターンに出した目
     $('banner-prev').hidden = !prev;
-    $('banner-prev').textContent = prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと暴走…！` : '';
+    $('banner-prev').textContent = prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと天丼…！` : '';
     b.hidden = false;
     $('turn').classList.toggle('foe', t === 1);
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
@@ -242,27 +242,27 @@
   }
 
   /* ---------- 攻撃（演出は2段：第1段 モンスター出現 → 第2段 ダメージ発表。タップでスキップできる） ---------- */
-  // opts.shonben：ションベン（読めた2個の合計で役なし攻撃。あと出し・暴走なし。自分の次のターンは1回休み）
+  // opts.shonben：ションベン（読めた2個の合計で役なし攻撃。出目越え・天丼なし。自分の次のターンは1回休み）
   function attack(dice, method, opts) {
     if (game.busy || game.over) return;
     game.busy = true;
     const shonben = !!(opts && opts.shonben);
     stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
     const t = game.turn, foe = 1 - t;
-    // あと出しボーナス（合計が相手の前の合計を超えたら+3）・暴走（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
+    // 出目越え（合計が相手の前の合計を超えたら+3。シゴロ・ヒフミは固定で付かない）・天丼（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
     const res = shonben ? R.resolveShonben(dice) : R.resolveAttack(dice, game.last[foe]);
     const sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から。ションベンは役なしの4体から1体）
-    const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 暴走したらダメージは自分に
+    const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 天丼ならダメージは自分に
     const hit = applyDamage(game.hp[target], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
     const fx = R.effect(res, hit.dealt);
     const z = R.zukanRegister(zukan, sm.key);     // 初登場なら図鑑に登録
     if (z.isNew) { zukan = z.reg; store.set('chinchiro.zukan', zukan); }
     game.turns++;
-    // ターンスキップ：ヒフミは相手を眠らせ、ションベンは自分が休む（1人1回分まで。決着した攻撃なら関係なし）
-    const skipWho = shonben ? t : R.sleepsFoe(res) ? foe : -1;
-    const skipNew = skipWho >= 0 && !hit.ko && R.addSkip(game.skip, skipWho, shonben ? 'shonben' : 'sleep');
+    // ターンスキップ：シゴロは相手（天丼なら無し）、ヒフミとションベンは自分が1回休む（1人1回分まで。決着した攻撃なら関係なし）
+    const sk = R.skipBy(res), skipWho = !sk ? -1 : sk.who === 'self' ? t : foe;
+    const skipNew = skipWho >= 0 && !hit.ko && R.addSkip(game.skip, skipWho, sk.why);
     if (shonben) { game.shonben++; track('shonben', { player: GA_P[t], dice: dice.join(','), damage: hit.dealt, turn: game.turns }); }
-    if (skipNew) { game.skips++; track('turn_skip', { player: GA_P[t], skipped: GA_P[skipWho], reason: shonben ? 'shonben' : 'hifumi', turn: game.turns }); }
+    if (skipNew) { game.skips++; track('turn_skip', { player: GA_P[t], skipped: GA_P[skipWho], reason: sk.why === 'sleep' ? 'hifumi' : sk.why, turn: game.turns }); }
     const chips = method === 'camera' && confirmed ? confirmed.dice.filter(d => d.manual).length : 0;
     track('dice_read', {
       player: GA_P[t], method, turn: game.turns, dice_count: dice.length, dice: dice.join(','),
@@ -305,19 +305,19 @@
       } },
       { ms: res.instant ? 1600 : 1500, enter() { // 第2段：ダメージ発表（目3つ・合計ダメージ・シェイク・HPバーが減っていく）
         $('show-0').hidden = true; s1.hidden = true; s2.hidden = false;
-        $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}が暴走！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
+        $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}で天丼！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
         $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
         const dmg = $('show-dmg');
         dmg.className = 'show-dmg size-' + fx.size;
         dmg.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<small>ダメージ</small>`;
-        const extra = $('show-extra'); // あと出しボーナス／暴走のお知らせ
+        const extra = $('show-extra'); // 出目越え／天丼のお知らせ
         extra.hidden = !(res.atodashi || res.bousou);
         extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
-        extra.textContent = res.bousou ? '暴走！ダメージが自分に！' : res.atodashi ? `あと出しボーナス+${R.ATODASHI_BONUS}！` : '';
-        const sleep = $('show-sleep'); // ターンスキップのお知らせ（ヒフミ：相手が眠る／ションベン：自分が休む）
+        extra.textContent = res.bousou ? '天丼！ダメージが自分に！' : res.atodashi ? `出目越え+${R.ATODASHI_BONUS}！` : '';
+        const sleep = $('show-sleep'); // ターンスキップのお知らせ（シゴロ：相手が休む／ヒフミ・ションベン：自分が休む）
         sleep.hidden = skipWho < 0 || hit.ko;
-        sleep.className = 'show-sleep' + (shonben ? ' shonben' : '');
-        sleep.textContent = shonben ? `💦 ${R.SHONBEN_NOTE}` : `💤 ${R.SLEEP_NOTE}`;
+        sleep.className = 'show-sleep' + (sk ? ' ' + sk.why : '');
+        sleep.textContent = sk ? R.SKIP_NOTE[sk.why] : '';
         $('show-calc').textContent = res.instant ? `${NAMES[foe]}のHPをすべて削った！` : calcText(res);
         $('show-hp-name').textContent = `${ICON[target]} ${NAMES[target]}`;
         replay(s2); replay(dmg);
@@ -342,14 +342,14 @@
     if (phase !== 'attacking' || game.over || $('show-next').hidden) return;
     $('show-next').hidden = true; $('show').hidden = true; $('show').classList.remove('waiting');
     game.busy = false;
-    // 次の人に休み（ヒフミで眠った／ションベン）があれば、相手のバナーは出さずに「1回休み」を挟んで同じ人のターンへ
+    // 次の人に休み（シゴロでしびれた／ヒフミで眠った／ションベン）があれば、相手のバナーは出さずに「1回休み」を挟んで同じ人のターンへ
     const pass = R.passTurn(game.turn, game.skip);
     game.turn = pass.turn;
     if (!pass.skipped.length) return showBanner(); // 認識は「振った！」まで止めたまま
     stopReading('skip');
     const note = $('skipnote'), who = pass.skipped[0];
-    note.className = 'skipnote' + (who.why === 'shonben' ? ' shonben' : ' sleep');
-    $('skipnote-icon').textContent = who.why === 'shonben' ? '💦' : '💤';
+    note.className = 'skipnote ' + who.why;
+    $('skipnote-icon').textContent = R.SKIP_ICON[who.why] || '💤';
     $('skipnote-msg').innerHTML = pass.skipped.map(s => `<div>${ICON[s.p]} ${R.skipText(s.p, s.why)}</div>`).join('');
     $('skipnote-next').textContent = `${ICON[game.turn]} ${NAMES[game.turn]}のターンへ ▶`;
     note.hidden = false;
@@ -361,10 +361,10 @@
     $('skipnote').hidden = true;
     showBanner();
   }
-  // ダメージの内訳：あと出しボーナス・暴走のときはひとこと足す
+  // ダメージの内訳：出目越え・天丼のときはひとこと足す
   function calcText(res) {
-    if (res.atodashi) return `${formula(res)} ＋ あと出しボーナス${R.ATODASHI_BONUS} ＝ ${res.total}ダメージ`;
-    if (res.bousou) return `${formula(res)}（暴走：自分が受ける）`;
+    if (res.atodashi) return `${formula(res)} ＋ 出目越え${R.ATODASHI_BONUS} ＝ ${res.total}ダメージ`;
+    if (res.bousou) return `${formula(res)}（天丼：自分が受ける）`;
     return formula(res);
   }
 
@@ -434,13 +434,13 @@
     game.over = true;
     stopReading('over');
     const instant = !!game.instant;
-    // atodashi_bonus / bousou：決着の攻撃があと出しボーナスつきだったか／暴走（自滅）だったか。*_count は対戦全体の回数
+    // atodashi_bonus / bousou：決着の攻撃が出目越えつきだったか／天丼（自滅）だったか（パラメータ名は旧名のまま）。*_count は対戦全体の回数
     track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant,
       atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, shonben_count: game.shonben, skip_count: game.skips, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
     $('screen-result').className = 'screen win-' + GA_P[winner];
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
     $('result-text').textContent = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
-      (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}が暴走して自滅…！　` : '') +
+      (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}で天丼、自滅…！　` : '') +
       `${game.turns}ターンで決着　（${PLAYERS[0].short} HP ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} HP ${Math.max(0, game.hp[1])}）`;
     show('screen-result');
   }
@@ -801,7 +801,15 @@
   $('zd-close').onclick = () => closeModal('dlg-zukan-detail');
   $('btn-again').onclick = newGame;
   $('btn-top').onclick = () => show('screen-start');
-  $('btn-howto').onclick = () => openModal('dlg-howto');
+  // 遊び方：1枚絵2枚（あそびかた／やくいちらん）をタブで切り替え。開くたびに「あそびかた」から
+  function howtoTab(tab) {
+    document.querySelectorAll('#howto-tabs button').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    $('howto-img-howto').hidden = tab !== 'howto'; $('howto-img-yaku').hidden = tab !== 'yaku';
+    $('dlg-howto').querySelector('.sheet').scrollTop = 0;
+  }
+  document.querySelectorAll('#howto-tabs button').forEach(b => { b.onclick = () => howtoTab(b.dataset.tab); });
+  const openHowto = () => { howtoTab('howto'); openModal('dlg-howto'); };
+  $('btn-howto').onclick = openHowto;
   $('howto-close').onclick = () => closeModal('dlg-howto');
   $('btn-ok').onclick = () => {
     if (performance.now() < lockUntil) return;
@@ -830,7 +838,7 @@
   };
   $('btn-menu').onclick = () => openModal('dlg-menu');
   $('menu-close').onclick = () => closeModal('dlg-menu');
-  $('menu-howto').onclick = () => { closeModal('dlg-menu'); openModal('dlg-howto'); };
+  $('menu-howto').onclick = () => { closeModal('dlg-menu'); openHowto(); };
   $('menu-camera').onclick = () => { closeModal('dlg-menu'); stopCamera(); startCamera(); };
   $('menu-quit').onclick = () => { closeModal('dlg-menu'); show('screen-start'); };
 

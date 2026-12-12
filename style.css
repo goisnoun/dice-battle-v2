@@ -299,3 +299,13 @@ body.mode-kids .skipnote-msg { -webkit-text-stroke: 1.5px rgba(0,0,0,.6); }
 .art.has-img.sticker { justify-content: center; overflow: visible; }
 .art.sticker img { width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 9%; box-shadow: 0 6px 18px rgba(0,0,0,.45); background: #fff; }
 .show.cut .art.sticker img { box-shadow: 0 0 0 3px #fff, 0 8px 22px rgba(0,0,0,.5); }
+
+/* ===== 第14弾：シゴロの「相手1回休み」・あそびかたの1枚絵（2枚切り替え） ===== */
+.show-sleep.shigoro { background: #f59e0b; color: #2a1600; }
+.skipnote.shigoro { background: radial-gradient(circle at 50% 35%, rgba(217,119,6,.85) 0%, rgba(40,20,0,.94) 75%); }
+.sheet.howto { padding-top: 0; }
+.howto-tabs { position: sticky; top: 0; z-index: 1; display: flex; width: 100%; margin-top: 12px; flex: none; box-shadow: 0 6px 10px var(--panel); }
+.howto-tabs button { flex: 1; color: var(--text); }
+.howto-img { display: block; width: 100%; height: auto; border-radius: 12px; background: #0b0b14; }
+.howto-img[hidden] { display: none; }
+.sheet.howto #howto-close { position: sticky; bottom: 0; flex: none; box-shadow: 0 -8px 12px var(--panel); }

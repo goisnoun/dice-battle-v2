@@ -15,14 +15,17 @@
   const DICE = 3;
   const TITLE = 'チンチロモンスター'; // 公式タイトル（略称は公式表記に使わない）
 
+  const SHIGORO_DAMAGE = 30, HIFUMI_DAMAGE = 6;
   // 役を決める。dice は3つの目
   function yaku(dice) {
     const s = dice.slice().sort((a, b) => a - b), [a, b, c] = s;
     if (a === 1 && b === 1 && c === 1) return { id: 'pinzoro', name: 'ピンゾロ', mult: null, instant: true }; // 一撃必殺（倍率なし）
     if (a === b && b === c) return { id: 'zorome', name: 'ゾロ目', mult: 3, face: a };
-    if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: 2 };
-    if (a === 1 && b === 2 && c === 3) return { id: 'hifumi', name: 'ヒフミ', mult: 0.5 };
-    if (a === b || b === c) { const me = a === b ? c : a; return { id: 'me', name: `目あり（${me}の目）`, mult: 1, me }; }
+    // 第14弾：シゴロ・ヒフミは固定ダメージ（fixed。倍率なし・出目越えの+3も付かない）
+    if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: null, fixed: SHIGORO_DAMAGE };
+    if (a === 1 && b === 2 && c === 3) return { id: 'hifumi', name: 'ヒフミ', mult: null, fixed: HIFUMI_DAMAGE };
+    // 目あり：（ペアの目1つ分 ＋ のこりの目）×2。pair はペアの目、me はのこりの目
+    if (a === b || b === c) { const me = a === b ? c : a, pair = b; return { id: 'me', name: `目あり（${me}の目）`, mult: 2, me, pair }; }
     return { id: 'none', name: '役なし', mult: 1 };
   }
 
@@ -30,19 +33,18 @@
   function calcDamage(dice) {
     const sum = dice.reduce((x, y) => x + y, 0), y = yaku(dice);
     if (y.id === 'pinzoro') return { dice: dice.slice(), sum, yaku: y, mult: null, bonus: 0, damage: null, instant: true };
-    const bonus = y.id === 'me' ? y.me : 0;
-    const damage = Math.ceil(sum * y.mult) + bonus;
-    return { dice: dice.slice(), sum, yaku: y, mult: y.mult, bonus, damage, instant: false };
+    const damage = y.fixed != null ? y.fixed : y.id === 'me' ? (y.pair + y.me) * y.mult : sum * y.mult;
+    return { dice: dice.slice(), sum, yaku: y, mult: y.mult, bonus: 0, damage, instant: false };
   }
   // 攻撃を当てたあとの相手のHPと、実際に削った量（一撃必殺は残りHPすべて → 0）
   function applyDamage(hp, r) {
-    const dealt = r.instant ? Math.max(0, hp) : (r.total != null ? r.total : r.damage); // あと出しボーナス込み（resolveAttack の total）
+    const dealt = r.instant ? Math.max(0, hp) : (r.total != null ? r.total : r.damage); // 出目越え込み（resolveAttack の total）
     return { hp: r.instant ? 0 : hp - dealt, dealt, ko: r.instant || hp - dealt <= 0 };
   }
 
-  /* ---------- あと出しボーナス・暴走（相手が直前のターンに出した目 prev と比べる） ---------- */
-  // ・あと出しボーナス：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3
-  // ・暴走：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（ボーナスは付かない）
+  /* ---------- 出目越え・天丼（相手が直前のターンに出した目 prev と比べる。第14弾で「あと出しボーナス」「暴走」から改名。内部名は atodashi / bousou のまま） ---------- */
+  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3（固定ダメージのシゴロ・ヒフミは付かない）
+  // ・天丼：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（+3は付かない）
   // ・prev が無い（先攻の最初のターン）ときはどちらも対象外。ピンゾロは一撃必殺のまま（どちらも関係なし）
   const ATODASHI_BONUS = 3;
   const sumOf = d => d.reduce((x, y) => x + y, 0);
@@ -53,21 +55,28 @@
     const out = Object.assign(r, { prev: has ? prev.slice() : null, prevSum: has ? sumOf(prev) : null, atodashi: false, bousou: false, total: r.damage });
     if (r.instant || !has) return out;
     out.bousou = sameDice(dice, prev);
-    out.atodashi = !out.bousou && r.sum > out.prevSum;
+    out.atodashi = !out.bousou && r.yaku.fixed == null && r.sum > out.prevSum;
     if (out.atodashi) out.total = r.damage + ATODASHI_BONUS;
     return out;
   }
   /* ---------- ションベン・ターンスキップ（第12弾） ---------- */
   // ションベン：3個目がお椀の外に飛び出した反則。読めた2個の目の合計をそのままダメージにする「役なし攻撃」（即敗北ではない）。
-  // あと出しボーナス・暴走はどちらも付かない（相手の前の目は3個なので比べない）。さらに、ションベンした人の次のターンは1回休み
+  // 出目越え・天丼はどちらも付かない（相手の前の目は3個なので比べない）。さらに、ションベンした人の次のターンは1回休み
   function resolveShonben(two) {
     const sum = sumOf(two);
     return { dice: two.slice(), sum, yaku: { id: 'none', name: '役なし', mult: 1 }, mult: 1, bonus: 0, damage: sum, instant: false,
       prev: null, prevSum: null, atodashi: false, bousou: false, total: sum, shonben: true };
   }
-  // ターンスキップ：ヒフミ（スヤスーヤンの眠り）を出すと相手が、ションベンすると自分が、次の自分のターンを1回休む。
-  // skip は [ブルー, レッド] それぞれ null か理由（'sleep' / 'shonben'）。1人につき1回分まで（重ならない）
-  const sleepsFoe = r => !r.shonben && !r.instant && r.yaku.id === 'hifumi';
+  // ターンスキップ（第14弾で変更）：シゴロは相手が（天丼のときは無し）、ヒフミ（スヤスーヤンの眠り）は自分が、ションベンも自分が、次のターンを1回休む。
+  // skip は [ブルー, レッド] それぞれ null か理由（'shigoro' / 'sleep' / 'shonben'）。1人につき1回分まで（重ならない）
+  // skipBy(r)：その攻撃で休む人 { who: 'foe' | 'self', why } か null
+  function skipBy(r) {
+    if (r.shonben) return { who: 'self', why: 'shonben' };
+    if (r.instant) return null;
+    if (r.yaku.id === 'shigoro') return r.bousou ? null : { who: 'foe', why: 'shigoro' };
+    if (r.yaku.id === 'hifumi') return { who: 'self', why: 'sleep' };
+    return null;
+  }
   function addSkip(skip, p, why) { // 新しく休みが決まったら true（もう決まっていたら何もしない）
     if (skip[p]) return false;
     skip[p] = why; return true;
@@ -82,21 +91,22 @@
     out.push({ p: cur, why: skip[cur] }); skip[cur] = null;
     return { turn: nxt, skipped: out };
   }
-  const skipText = (p, why) => why === 'shonben' ? `${PLAYERS[p].short}はションベンで1回休み！` : `${PLAYERS[p].short}は眠っている…1回休み！`;
-  const SLEEP_NOTE = '相手を眠らせた！次のターンはお休み';
-  const SHONBEN_NOTE = 'ションベンの罰：次の自分のターンはお休み';
+  const skipText = (p, why) => why === 'shonben' ? `${PLAYERS[p].short}はションベンで1回休み！` : why === 'shigoro' ? `${PLAYERS[p].short}はシゴロでしびれている…1回休み！` : `${PLAYERS[p].short}は眠っている…1回休み！`;
+  // 攻撃演出の第2段に出すお知らせ（why ごと）
+  const SKIP_NOTE = { shigoro: '⚡ 相手をしびれさせた！相手の次のターンはお休み', sleep: '💤 眠ってしまった…次の自分のターンはお休み', shonben: '💦 ションベンの罰：次の自分のターンはお休み' };
+  const SKIP_ICON = { shigoro: '⚡', sleep: '💤', shonben: '💦' };
 
-  // ターン中の表示：「レッドの前の合計：12　超えれば+3ダメージ！」（前の目が無ければ空）
-  const atodashiText = (foeShort, prev) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば+${ATODASHI_BONUS}ダメージ！` : '';
+  // ターン中の表示：「レッドの前の合計：12　超えれば出目越え+3！」（前の目が無ければ空）
+  const atodashiText = (foeShort, prev) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば出目越え+${ATODASHI_BONUS}！` : '';
 
-  // 計算の内訳（画面表示用）例: "シゴロ！ 合計15 ×2 ＝ 30ダメージ"
+  // 計算の内訳（画面表示用）例: "ゾロ目！ 合計9 ×3 ＝ 27ダメージ"
   function formula(r) {
     if (r.shonben) return `ションベン！ 2個の合計${r.sum} ＝ ${r.damage}ダメージ`;
     if (r.instant) return 'ピンゾロ！ 一撃必殺！（HPをすべて削る）';
     const head = r.yaku.id === 'none' ? '役なし' : r.yaku.name + '！';
-    if (r.yaku.id === 'me') return `${head} 合計${r.sum} ＋ 目${r.bonus} ＝ ${r.damage}ダメージ`;
+    if (r.yaku.fixed != null) return `${head} ${r.damage}ダメージ（固定）`;
+    if (r.yaku.id === 'me') return `${head}（ペア${r.yaku.pair} ＋ のこり${r.yaku.me}）×2 ＝ ${r.damage}ダメージ`;
     if (r.yaku.id === 'none') return `${head} 合計${r.sum} ＝ ${r.damage}ダメージ`;
-    if (r.yaku.id === 'hifumi') return `${head} 合計${r.sum} ×0.5 ＝ ${r.damage}ダメージ（半減）`;
     return `${head} 合計${r.sum} ×${r.mult} ＝ ${r.damage}ダメージ`;
   }
 
@@ -150,9 +160,9 @@
   const SUMMON_TEXT = {
     pinzoro: { title: '一撃必殺！', text: '{name} あらわる！ HPをすべて削る！' },
     zorome: { title: 'ゾロ目！ ×3', text: '{name}召喚！' },
-    shigoro: { title: 'シゴロ！ ×2', text: '{name}召喚！' },
+    shigoro: { title: 'シゴロ！ 30ダメージ', text: '{name}召喚！' },
     me: { title: '目あり', text: '{name}召喚！' },
-    hifumi: { title: 'ヒフミ… ×0.5', text: '{name}が眠ってしまった…' },
+    hifumi: { title: 'ヒフミ… 6ダメージ', text: '{name}が眠ってしまった…' },
     none: { title: '役なし', text: '{name}があらわれた…' }
   };
   const MODES = ['kids', 'adult'], MODE_LABEL = { kids: 'キッズ', adult: 'おとな' };
@@ -207,5 +217,5 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, sleepsFoe, addSkip, passTurn, skipText, SLEEP_NOTE, SHONBEN_NOTE };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

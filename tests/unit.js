@@ -21,15 +21,17 @@ const { applyDamage } = DiceRules;
 eq('ゾロ目2（18）', D([2, 2, 2]), 18);
 eq('ゾロ目', [Y([4, 4, 4]), D([4, 4, 4])], ['zorome', 36]);
 eq('シゴロ（順不同）', [Y([6, 4, 5]), D([6, 4, 5])], ['shigoro', 30]);
-eq('ヒフミ（切り上げ）', [Y([3, 1, 2]), D([3, 1, 2])], ['hifumi', 3]);
-eq('目あり：残りが目', [Y([2, 5, 2]), yaku([2, 5, 2]).me, D([2, 5, 2])], ['me', 5, 14]);
-eq('目あり：ペアが大きい', [yaku([6, 6, 1]).me, D([6, 6, 1])], [1, 14]);
+eq('ヒフミ（固定6）', [Y([3, 1, 2]), D([3, 1, 2]), calcDamage([3, 1, 2]).mult], ['hifumi', 6, null]);
+eq('シゴロは固定30・倍率なし', [calcDamage([4, 5, 6]).mult, yaku([4, 5, 6]).fixed], [null, 30]);
+eq('目あり：（ペア2＋のこり5）×2', [Y([2, 5, 2]), yaku([2, 5, 2]).me, yaku([2, 5, 2]).pair, D([2, 5, 2])], ['me', 5, 2, 14]);
+eq('目あり：3・3・5 は（3＋5）×2＝16', D([3, 3, 5]), 16);
+eq('目あり：ペアが大きい（6＋1）×2', [yaku([6, 6, 1]).me, D([6, 6, 1])], [1, 14]);
 eq('役なし', [Y([1, 3, 6]), D([1, 3, 6])], ['none', 10]);
 eq('1・1・2は目あり', Y([1, 2, 1]), 'me');
 eq('4・5・5はシゴロではない', Y([4, 5, 5]), 'me');
-eq('内訳 シゴロ', formula(calcDamage([4, 5, 6])), 'シゴロ！ 合計15 ×2 ＝ 30ダメージ');
-eq('内訳 目あり', formula(calcDamage([2, 2, 5])), '目あり（5の目）！ 合計9 ＋ 目5 ＝ 14ダメージ');
-eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 合計6 ×0.5 ＝ 3ダメージ（半減）');
+eq('内訳 シゴロ', formula(calcDamage([4, 5, 6])), 'シゴロ！ 30ダメージ（固定）');
+eq('内訳 目あり', formula(calcDamage([2, 2, 5])), '目あり（5の目）！（ペア2 ＋ のこり5）×2 ＝ 14ダメージ');
+eq('内訳 ヒフミ', formula(calcDamage([1, 2, 3])), 'ヒフミ！ 6ダメージ（固定）');
 eq('内訳 役なし', formula(calcDamage([1, 3, 6])), '役なし 合計10 ＝ 10ダメージ');
 // 役 → モンスター（確定版。対応表から引く）
 const { summon, MONSTERS, describe, zukanRegister, zukanList, zukanCount, zukanDetail, mode } = DiceRules, S = (d, r) => summon(yaku(d), r);
@@ -104,7 +106,7 @@ eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adu
   eq('表示文言', rouletteText('身長が高い方'), '先攻は『身長が高い方』');
   eq('「敵」を使わない', ROULETTE.some(x => x.includes('敵')), false);
 }
-// あと出しボーナス・暴走
+// 出目越え・天丼（第14弾で改名。内部名は atodashi / bousou）
 {
   const { resolveAttack, atodashiText, ATODASHI_BONUS } = DiceRules;
   const A = (d, p) => { const r = resolveAttack(d, p); return [r.atodashi, r.bousou, r.total]; };
@@ -116,8 +118,8 @@ eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adu
   eq('下回ったら対象外', A([6, 2, 1], [3, 4, 5]), [false, false, 9]);
   eq('倍率の後に加算（ゾロ目 5,5,5：15×3＋3）', A([5, 5, 5], [6, 4, 3]), [true, false, 48]);
   eq('目ありは 合計＋目 の後に加算（6,6,2：14＋2＋3）', A([6, 6, 2], [1, 3, 5]), [true, false, 19]);
-  eq('ヒフミも 半減の後に加算（1,2,3 > 1,1,2：3＋3）', A([1, 2, 3], [1, 1, 2]), [true, false, 6]);
-  eq('比べるのは倍率前の合計（シゴロ15 vs 前の合計16 → なし）', A([4, 5, 6], [6, 6, 4]), [false, false, 30]);
+  eq('ヒフミは固定なので出目越えなし（1,2,3 > 1,1,2 でも 6）', A([1, 2, 3], [1, 1, 2]), [false, false, 6]);
+  eq('シゴロは固定なので出目越えなし（15 > 12 でも 30）', A([4, 5, 6], [3, 4, 5]), [false, false, 30]);
   const p = resolveAttack([1, 1, 1], [1, 1, 2]);
   eq('ピンゾロは一撃必殺のまま（ボーナス・暴走なし）', [p.instant, p.atodashi, p.bousou, p.total], [true, false, false, null]);
   eq('ピンゾロは applyDamage で相手HP 0', applyDamage(50, p), { hp: 0, dealt: 50, ko: true });
@@ -128,7 +130,7 @@ eq('知らないモードはキッズ', [mode('xxx'), mode(undefined), mode('adu
   eq('ボーナス込みで applyDamage', applyDamage(20, resolveAttack([6, 5, 3], [3, 4, 5])), { hp: 3, dealt: 17, ko: false });
   eq('暴走のダメージで自分が倒れる', applyDamage(10, resolveAttack([6, 4, 5], [4, 5, 6])), { hp: -20, dealt: 30, ko: true });
   eq('通常のダメージ計算は変わらない', [resolveAttack([4, 5, 6]).damage, resolveAttack([2, 2, 5]).damage], [30, 14]);
-  eq('ターン中の表示', [atodashiText('レッド', [3, 4, 5]), atodashiText('ブルー', null)], ['レッドの前の合計：12　超えれば+3ダメージ！', '']);
+  eq('ターン中の表示', [atodashiText('レッド', [3, 4, 5]), atodashiText('ブルー', null)], ['レッドの前の合計：12　超えれば出目越え+3！', '']);
 }
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
@@ -177,17 +179,20 @@ for (const flag of ['multi', 'edge', 'partial']) {
 eq('数えるのは既定で3個', DiceVision.VISION.DICE, 3);
 // 第12弾：ションベン（2個だけ読めた状態が1.5秒続いたら確定）とターンスキップ
 {
-  const { resolveShonben, sleepsFoe, addSkip, passTurn, skipText, resolveAttack } = DiceRules;
+  const { resolveShonben, skipBy, addSkip, passTurn, skipText, resolveAttack } = DiceRules;
   const s = resolveShonben([3, 5]);
   eq("ションベン：2個の合計がそのままダメージ（役なし）", [s.sum, s.damage, s.total, s.yaku.id, s.mult, s.instant], [8, 8, 8, "none", 1, false]);
   eq("ションベン：あと出しボーナス・暴走は付かない", [s.atodashi, s.bousou, s.prev], [false, false, null]);
   eq("ションベンの内訳", formula(s), "ションベン！ 2個の合計8 ＝ 8ダメージ");
   eq("ションベンでも applyDamage はふつうに引く", applyDamage(20, s), { hp: 12, dealt: 8, ko: false });
   eq("ションベン：役なしの4体（から1体）を召喚", [0, 0.3, 0.6, 0.99].map(r => summon(s.yaku, r).key).every(k => /^none/.test(k)), true);
-  eq("ションベンは相手を眠らせない", sleepsFoe(s), false);
-  eq("ヒフミは相手を眠らせる", sleepsFoe(resolveAttack([3, 1, 2], [4, 4, 1])), true);
-  eq("ヒフミ以外は眠らせない", [[1, 1, 1], [2, 2, 2], [4, 5, 6], [1, 1, 3], [1, 3, 6]].map(d => sleepsFoe(resolveAttack(d))), [false, false, false, false, false]);
-  eq("ヒフミのダメージ計算は従来どおり（×0.5切り上げ）", resolveAttack([1, 2, 3]).damage, 3);
+  eq("ションベンは自分が休む", skipBy(s), { who: "self", why: "shonben" });
+  eq("シゴロは相手が休む", skipBy(resolveAttack([6, 4, 5], [1, 1, 3])), { who: "foe", why: "shigoro" });
+  eq("シゴロでも天丼なら相手は休まない", skipBy(resolveAttack([6, 4, 5], [4, 5, 6])), null);
+  eq("ヒフミは自分が休む（眠ってしまう）", skipBy(resolveAttack([3, 1, 2], [4, 4, 1])), { who: "self", why: "sleep" });
+  const hb = resolveAttack([3, 1, 2], [2, 1, 3]);
+  eq("ヒフミで天丼：自分が6ダメージ＋自分が休む", [hb.bousou, hb.total, skipBy(hb)], [true, 6, { who: "self", why: "sleep" }]);
+  eq("ほかの役は休みなし", [[1, 1, 1], [2, 2, 2], [1, 1, 3], [1, 3, 6]].map(d => skipBy(resolveAttack(d))), [null, null, null, null]);
   const sk = [null, null];
   eq("休みは1人1回分まで（2回目は重ならない）", [addSkip(sk, 1, "sleep"), addSkip(sk, 1, "sleep"), sk], [true, false, [null, "sleep"]]);
   eq("相手が休み → 同じ人がもう一度（休みは消化）", [passTurn(0, sk), sk], [{ turn: 0, skipped: [{ p: 1, why: "sleep" }] }, [null, null]]);
@@ -197,6 +202,7 @@ eq('数えるのは既定で3個', DiceVision.VISION.DICE, 3);
   const sk3 = ["shonben", "sleep"];
   eq("2人とも休みなら両方消化してふつうに交代", [passTurn(0, sk3), sk3], [{ turn: 1, skipped: [{ p: 1, why: "sleep" }, { p: 0, why: "shonben" }] }, [null, null]]);
   eq("休みの文言", [skipText(1, "sleep"), skipText(0, "shonben")], ["レッドは眠っている…1回休み！", "ブルーはションベンで1回休み！"]);
+  eq("シゴロの休みの文言", skipText(1, "shigoro"), "レッドはシゴロでしびれている…1回休み！");
 }
 {
   const { shonbenCandidate, ShonbenWatch } = DiceVision;
