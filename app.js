@@ -410,7 +410,7 @@
     if (!hpAnim) return;
     clearTimeout(hpAnim.timer); disp[hpAnim.i] = hpAnim.to; hpAnim = null; renderStatus();
   }
-
+  // イラスト：rules.js の artPath（モードごとのファイル）があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
   // イラスト：assets/monsters/<id>_<mode>.png があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
   // 見せ方はモードごと（rules.js の artStyle）：幼稚園＝背景つきのシール絵をカードで（sticker）、ジュニア＝透明の切り抜き絵を枠の上に（cutout）、おとな＝そのまま
   // （読み込めなかった画像は覚えておき、同じ画面で何度も取りに行かない。画像を置いたらページを読み込み直すと出る）
