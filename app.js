@@ -45,12 +45,12 @@
   let phase = 'banner';
   const reading = () => phase === 'reading';
 
-  /* ---------- 保存（キッズ／おとなモード・図鑑） ---------- */
+  /* ---------- 保存（モード・図鑑） ---------- */
   const store = {
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } }
   };
-  let mode = R.mode(store.get('chinchiro.mode', 'kids'));
+  let mode = R.mode(store.get('chinchiro.mode', 'junior')); // 第14弾までの「kids」はジュニアとして読む
   let zukan = R.zukanList(store.get('chinchiro.zukan', [])).filter(x => x.registered).map(x => x.key);
 
   /* ---------- 画面切り替え ---------- */
@@ -412,20 +412,20 @@
   }
 
   // イラスト：assets/monsters/<id>_<mode>.png があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
-  // キッズ版は背景つきの正方形シール絵（第13弾）なので、透過前提にせずカードとして見せる（sticker）。おとな版はこれまでどおり
+  // 見せ方はモードごと（rules.js の artStyle）：幼稚園＝背景つきのシール絵をカードで（sticker）、ジュニア＝透明の切り抜き絵を枠の上に（cutout）、おとな＝そのまま
   // （読み込めなかった画像は覚えておき、同じ画面で何度も取りに行かない。画像を置いたらページを読み込み直すと出る）
   const artMissing = new Set();
   function setArt(box, m, md, known) {
     const src = known ? R.artPath(m.id, md) : '';
     box.dataset.src = src;
     box.classList.toggle('unknown', !known);
-    box.classList.remove('has-img', 'sticker');
+    box.classList.remove('has-img', 'sticker', 'cutout');
     box.innerHTML = '<div class="sil"></div><span class="art-name"></span>';
     box.querySelector('.art-name').textContent = known ? m.name : '？？？';
     if (!known || artMissing.has(src)) return;
     const img = new Image();
     img.alt = m.name;
-    img.onload = () => { if (box.dataset.src !== src) return; box.innerHTML = ''; box.appendChild(img); box.classList.add('has-img'); box.classList.toggle('sticker', md === 'kids'); };
+    img.onload = () => { if (box.dataset.src !== src) return; box.innerHTML = ''; box.appendChild(img); box.classList.add('has-img'); const st = R.artStyle(md); if (st) box.classList.add(st); };
     img.onerror = () => artMissing.add(src);
     img.src = src;
   }
@@ -722,14 +722,24 @@
     octx.fillStyle = color; octx.textAlign = 'center'; octx.fillText(text, x, y + 3 * dpr);
   }
 
-  /* ---------- キッズ／おとなモード ---------- */
+  /* ---------- モード（幼稚園／ジュニア／おとな。ボタンは rules.js の MODE_SPEC から作る） ---------- */
+  function modeButtons(box) {
+    box.innerHTML = '';
+    for (const k of R.MODES) {
+      const b = document.createElement('button');
+      b.dataset.mode = k; b.textContent = `${R.MODE_SPEC[k].icon} ${R.MODE_SPEC[k].label}`;
+      box.appendChild(b);
+    }
+  }
+  modeButtons($('mode-pick')); modeButtons($('zd-mode'));
   function setMode(m) {
     mode = R.mode(m); store.set('chinchiro.mode', mode);
     renderStart();
   }
   function renderStart() {
-    document.body.classList.toggle('mode-adult', mode === 'adult'); // おとなモードは落ち着いた配色・手書き風（キッズはビビッド）
+    document.body.classList.toggle('mode-adult', mode === 'adult'); // おとなモードは落ち着いた配色・手書き風（幼稚園・ジュニアはビビッド＝mode-kids）
     document.body.classList.toggle('mode-kids', mode !== 'adult');
+    for (const k of R.MODES) document.body.classList.toggle('mode-' + k, mode === k);
     for (const b of document.querySelectorAll('#mode-pick button')) b.classList.toggle('on', b.dataset.mode === mode);
     const n = R.zukanCount(zukan);
     $('btn-zukan').textContent = `📖 モンスター図鑑（${n.have}/${n.total}）`;
@@ -774,7 +784,7 @@
     openModal('dlg-zukan');
     track('zukan_open', { registered: n.have, total: n.total });
   }
-  // 詳細：キッズ／おとなの切替ボタンで説明文（と将来のイラスト枠）が切り替わる（ここでの切替は見るだけ。保存したモードは変えない）
+  // 詳細：モードの切替ボタンで説明文とイラストが切り替わる（ここでの切替は見るだけ。保存したモードは変えない）
   function openZukanDetail(key, m) {
     const d = R.zukanDetail(zukan, key, m);
     $('zd-no').textContent = 'No.' + String(d.no).padStart(2, '0');

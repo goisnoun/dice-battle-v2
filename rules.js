@@ -138,7 +138,8 @@
   const byKey = {}; for (const m of MONSTERS) byKey[m.key] = m;
   // イラストの場所（無ければ画面側でプレースホルダを出す。画像を置けば自動で差し替わる）
   const ART_DIR = 'assets/monsters/';
-  const artPath = (id, m) => `${ART_DIR}${id}_${mode(m)}.png`;
+  const artPath = (id, m) => ART_DIR + MODE_SPEC[mode(m)].art(id);
+  const artStyle = m => MODE_SPEC[mode(m)].style; // 画像の見せ方（sticker＝背景つきの四角いシール絵／cutout＝透明の切り抜き絵を枠の上に／''＝そのまま）
 
   /* ---------- プレイヤー（「あなた／相手」は使わない） ---------- */
   const PLAYERS = [
@@ -165,8 +166,19 @@
     hifumi: { title: 'ヒフミ… 6ダメージ', text: '{name}が眠ってしまった…' },
     none: { title: '役なし', text: '{name}があらわれた…' }
   };
-  const MODES = ['kids', 'adult'], MODE_LABEL = { kids: 'キッズ', adult: 'おとな' };
-  const mode = m => (MODES.includes(m) ? m : 'kids'); // 保存値が壊れていたらキッズ
+  /* ---------- モード（第15弾：幼稚園／ジュニア（小学生）／おとな の3つ） ---------- */
+  // モードごとの中身はここ1か所。絵や説明文ができたら、この表の art / text を差し替えるだけでよい
+  //  text：MONSTERS のどの説明文を使うか（いまは kids / adult の2種類。ジュニア用の文ができたら MONSTERS に junior を足して 'junior' に）
+  //  art ：assets/monsters/ の中のファイル名。style：見せ方（artStyle を参照）
+  const MODE_SPEC = {
+    kinder: { label: '幼稚園', icon: '🧸', text: 'kids', art: id => `${id}_kids.png`, style: 'sticker' },     // 仮：第13弾のシール絵
+    junior: { label: 'ジュニア', icon: '🎒', text: 'kids', art: id => `${id}_junior.webp`, style: 'cutout' }, // 第15弾のジュニア画像（透明・640px）
+    adult: { label: 'おとな', icon: '🍺', text: 'adult', art: id => `${id}_adult.png`, style: '' }            // 絵はまだ無い（仮表示）
+  };
+  const MODES = Object.keys(MODE_SPEC), MODE_LABEL = Object.fromEntries(MODES.map(k => [k, MODE_SPEC[k].label]));
+  const OLD_MODE = { kids: 'junior' }; // 第14弾までの保存値「キッズ」はジュニアに
+  const mode = m => (MODES.includes(m) ? m : OLD_MODE[m] || 'junior'); // 保存値が壊れていたらジュニア
+  const modeText = (x, m) => x[MODE_SPEC[mode(m)].text];
 
   // 役に対応するモンスターと文言。rand: 0〜1 の乱数（役なしの1体を選ぶ。テストでは固定できる）
   function summon(y, rand) {
@@ -182,9 +194,10 @@
     return { id: y.id, key, no: m.no, name: m.name, title, text: t.text.replace('{name}', m.name), monster: m };
   }
   // モンスターの説明文（今のモード）
-  const describe = (key, m) => (byKey[key] ? byKey[key][mode(m)] : '');
+  const describe = (key, m) => (byKey[key] ? modeText(byKey[key], m) : '');
 
   /* ---------- 図鑑（登録済みの key の配列で表す。保存は app.js が localStorage に） ---------- */
+  // 「出会った（見た）」はモードに関係なく共通（どのモードで出しても同じ key を1つ登録するだけ。モードを切り替えても図鑑は変わらない）
   const clean = reg => MONSTERS.map(m => m.key).filter(k => (reg || []).includes(k)); // 知らない key・重複を落として図鑑順に
   function zukanRegister(reg, key) { // 初登場なら登録。{ reg: 新しい配列, isNew }
     const r = clean(reg);
@@ -200,7 +213,7 @@
     const x = byKey[key]; if (!x) return null;
     const ok = clean(reg).includes(key);
     return { no: x.no, key, yaku: x.yaku, registered: ok, mode: mode(m), name: ok ? x.name : '？？？',
-      text: ok ? x[mode(m)] : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
+      text: ok ? modeText(x, m) : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
   }
 
   /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。勝った方がブルーファースト＝先攻を担当する） ---------- */
@@ -217,5 +230,5 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, mode, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
