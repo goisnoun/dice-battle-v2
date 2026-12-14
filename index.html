@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -26,9 +26,10 @@
 <!-- ===== スタート画面 ===== -->
 <section id="screen-start" class="screen">
   <div class="start-box">
-    <h1>🎲 チンチロモンスター</h1>
-    <p class="lead">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
-    <ul class="rule-mini">
+    <!-- 第16弾：水彩のにじみ×アメコミ。タイトルはバースト（ぎざぎざ）の上のロゴ、説明は吹き出し -->
+    <div class="logo"><span class="logo-burst" aria-hidden="true"></span><h1><span class="logo-dice" aria-hidden="true">🎲</span>チンチロ<br>モンスター</h1></div>
+    <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
+    <ul class="rule-mini panel-c">
       <li>HPは2人とも <b>50</b>。出た目でダメージ（役なしは合計）</li>
       <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
       <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>30ダメージ＋相手1回休み</b></li>
@@ -37,13 +38,14 @@
       <li>直前のターンの合計を超えたら <b>出目越え＋3</b>／直前のターンと同じ目なら <b>天丼</b>（自分にダメージ）</li>
     </ul>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
-    <div class="mode-row"><span>モード</span><div id="mode-pick" class="seg"></div></div>
-    <div class="roulette"><div class="rl-box"><span class="rl-label">🎯 先攻決めルーレット</span><b id="rl-text" class="rl-text">先攻は『…』</b><span class="rl-note">勝った方が <b class="c-blue">ブルーファースト</b>（先攻）！</span></div><button id="rl-reroll" class="btn rl-reroll">🔁 やり直し</button></div>
+    <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
+    <div id="mode-row" class="mode-row" hidden><span>モード</span><div id="mode-pick" class="seg"></div></div>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
     <button id="btn-zukan" class="btn">📖 モンスター図鑑</button>
     <button id="btn-howto" class="btn">❓ 遊び方・撮影のコツ</button>
-    <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。</p>
+    <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。スタートを押すと、どちらの人が青になるかをルーレットで決めます。</p>
   </div>
+  <div id="unlock" class="unlock" hidden><div class="burst-wrap"><span class="burst-bg" aria-hidden="true"></span><span class="burst-txt">🍺 おとなモード<br>解放！</span></div></div>
 </section>
 
 <!-- ===== バトル画面 ===== -->
@@ -101,13 +103,14 @@
   <!-- 攻撃演出（2段）：第1段 モンスター出現（名前・イラスト・役名・説明文）→ 第2段 ダメージ発表（目3つ・合計ダメージ・HPバー）。タップでスキップ
        ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す。ションベンは第1段の前に「ションベン！」のカットイン（第0段） -->
   <div id="show" class="show" hidden>
+    <div class="show-fx" aria-hidden="true"><div class="fx-bleed"></div><div class="fx-lines"></div></div>
     <div id="show-0" class="show-step s0" hidden>
       <div class="shonben-band"><div id="show-0-who" class="shonben-who"></div><div class="shonben-word">💦 ションベン！</div><div class="shonben-sub">サイコロがお椀から飛び出した！</div></div>
     </div>
     <div id="show-1" class="show-step s1">
       <div class="show-band">
-        <div id="show-yaku" class="show-yaku"></div>
-        <div id="show-art" class="art xl"></div>
+        <div id="show-yaku" class="show-yaku bubble"></div>
+        <div class="hero"><div id="show-art" class="art xl"></div></div>
         <div id="show-name" class="show-name"></div>
         <div id="show-sub" class="show-sub"></div>
         <p id="show-desc" class="show-desc"></p>
@@ -115,9 +118,9 @@
       </div>
     </div>
     <div id="show-2" class="show-step s2" hidden>
-      <div id="show-who" class="show-who"></div>
+      <div id="show-who" class="show-who bubble"></div>
       <div id="show-dice" class="show-dice"></div>
-      <div id="show-dmg" class="show-dmg"></div>
+      <div id="show-dmg" class="show-dmg burst-wrap"></div>
       <div id="show-extra" class="show-extra" hidden></div>
       <div id="show-sleep" class="show-sleep" hidden></div>
       <div id="show-calc" class="show-calc"></div>
@@ -144,11 +147,20 @@
     <div id="skipnote-msg" class="skipnote-msg"></div>
     <button id="skipnote-next" class="btn big banner-btn"></button>
   </div>
+
+  <!-- 先攻決めルーレット（第16弾：スタート後に全画面で。2秒以内・タップでスキップ）。お題が当たった人がブルーファースト（先攻） -->
+  <div id="roulette" class="roulette" hidden>
+    <div class="show-fx" aria-hidden="true"><div class="fx-bleed"></div><div class="fx-lines"></div></div>
+    <div class="rl-head bubble">🎯 先攻決めルーレット</div>
+    <div class="rl-reel"><b id="rl-text" class="rl-text"></b></div>
+    <div id="rl-result" class="rl-result burst-wrap" hidden><span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"><small>この人が</small><br><span class="c-blue-ink">🔵 ブルーファースト</span><br><small>（先攻）！</small></span></div>
+    <div class="show-skip">タップでスキップ ▶</div>
+  </div>
 </section>
 
 <!-- ===== 勝敗画面 ===== -->
 <section id="screen-result" class="screen" hidden>
-  <div class="start-box">
+  <div class="start-box panel-c result-box">
     <h1 id="result-title">勝利！</h1>
     <p id="result-text" class="lead"></p>
     <button id="btn-again" class="btn big primary">🔁 もう一度</button>
@@ -213,7 +225,7 @@
     </div>
     <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.png" width="1080" height="1880" alt="あそびかた：1. せんこう・こうこうをきめる（ブルーが先攻、レッドが後攻）　2. お椀にサイコロ3つ。振って、スマホをかざす　3. 出た目でダメージ。役だとさらに効果あり　4. 交代して、後攻もサイコロを振って攻撃　5. 先にHPが0になった方が負け。図鑑にモンスターが増えていく">
     <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.png" width="1080" height="2200" hidden alt="やくいちらん：ピンゾロ（1・1・1）即勝利／ゾロ目 ダメージ3倍／シゴロ（4・5・6）30ダメージ、相手が1回休み／目あり（ペア＋のこりの目）×2／役なし 出た目の合計／ヒフミ（1・2・3）6ダメージ、自分が1回休み／ションベン 2つだけ読めたとき、次は自分が休み／出目越え 相手が前に出した目の合計より大きいと+3ダメージ／天丼 相手とまったく同じ目だとダメージが自分に">
-    <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。スタート画面で「キッズ／おとな」を選ぶと、モンスターの絵と説明文が変わります（図鑑の出会った記録はどちらのモードでも共通）。</p>
+    <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。おとなモードが解放されていると、スタート画面で「キッズ／おとな」を選べます。モードでモンスターの絵と説明文が変わります（図鑑の出会った記録はどちらのモードでも共通）。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
       <li>お椀の<b>真上から</b>のぞきこむように映す。斜めだと、お椀のふちでサイコロが隠れたり、ふちの影が落ちたりする</li>
@@ -236,8 +248,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=21"></script>
-<script src="vision.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="rules.js?v=22"></script>
+<script src="vision.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

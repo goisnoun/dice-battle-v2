@@ -228,7 +228,7 @@
       text: ok ? modeText(x, m) : `まだ出会っていない…　${x.yaku}を出すと出会えるかも` };
   }
 
-  /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。勝った方がブルーファースト＝先攻を担当する） ---------- */
+  /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。勝った方がブルーファースト＝先攻を担当する。第16弾：スタート後に全画面で回す） ---------- */
   const ROULETTE = [
     '名前の文字数が多い方', '名前の文字数が少ない方', '生まれ月の数字が大きい方', '生まれ月の数字が小さい方',
     '身長が高い方', '身長が低い方', '手のひらが大きい方', '手のひらが小さい方',
@@ -242,5 +242,26 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  /* ---------- おとなモードの解放（タイトル画面のコナミコマンド） ---------- */
+  // スワイプ 上上下下左右左右 → タップ タップ。progress＝ここまで合っている数。間違えたら最初から（入れた1手が先頭と同じなら、そこから数え直す）
+  const KONAMI = ['up', 'up', 'down', 'down', 'left', 'right', 'left', 'right', 'tap', 'tap'];
+  function konamiStep(progress, input) {
+    const hist = KONAMI.slice(0, Math.max(0, Math.min(progress | 0, KONAMI.length - 1))).concat([input]);
+    for (let k = hist.length; k > 0; k--) { // 入れた列の後ろの部分のうち、コマンドの頭と一致する一番長いもの
+      const tail = hist.slice(hist.length - k);
+      if (tail.every((x, i) => x === KONAMI[i])) return { progress: k, done: k === KONAMI.length };
+    }
+    return { progress: 0, done: false };
+  }
+  // スワイプの向き：dx, dy（px）。短い動きはタップ、どちらとも言えない斜めは null（失敗として扱う）
+  function swipeDir(dx, dy, min) {
+    const ax = Math.abs(dx), ay = Math.abs(dy), m = min || 30;
+    if (ax < 12 && ay < 12) return 'tap';
+    if (Math.max(ax, ay) < m) return null;
+    if (ay > ax * 1.4) return dy < 0 ? 'up' : 'down';
+    if (ax > ay * 1.4) return dx < 0 ? 'left' : 'right';
+    return null;
+  }
+
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

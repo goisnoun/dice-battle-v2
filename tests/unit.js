@@ -117,6 +117,19 @@ eq('知らないモードはキッズ。一時期の保存値 junior / kinder �
   eq('表示文言', rouletteText('身長が高い方'), '先攻は『身長が高い方』');
   eq('「敵」を使わない', ROULETTE.some(x => x.includes('敵')), false);
 }
+// おとなモードの解放（コナミコマンド）
+{
+  const { KONAMI, konamiStep, swipeDir } = DiceRules;
+  const run = seq => { let p = 0, done = false; for (const x of seq) { const r = konamiStep(p, x); p = r.progress; done = r.done; } return [p, done]; };
+  eq('コマンドは 上上下下左右左右 タップタップ', KONAMI.join(' '), 'up up down down left right left right tap tap');
+  eq('正しく入れると解放', run(KONAMI), [10, true]);
+  eq('途中までは解放しない', run(KONAMI.slice(0, 9)), [9, false]);
+  eq('間違えたら最初から', run(['up', 'up', 'down', 'left']), [0, false]);
+  eq('間違えた1手が「上」なら1から数え直し', run(['up', 'up', 'down', 'up']), [1, false]);
+  eq('上を3回入れても続けられる', run(['up'].concat(KONAMI)), [10, true]);
+  eq('失敗のあとやり直せば解放', run(['tap', 'left'].concat(KONAMI)), [10, true]);
+  eq('向きの判定', [swipeDir(0, -80), swipeDir(0, 80), swipeDir(-80, 5), swipeDir(80, -5), swipeDir(3, 4), swipeDir(60, 55), swipeDir(0, 20)], ['up', 'down', 'left', 'right', 'tap', null, null]);
+}
 // 出目越え・天丼（第14弾で改名。内部名は atodashi / bousou）
 {
   const { resolveAttack, atodashiText, ATODASHI_BONUS } = DiceRules;

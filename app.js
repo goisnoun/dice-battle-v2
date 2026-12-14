@@ -50,14 +50,16 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } }
   };
-  let mode = R.mode(store.get('chinchiro.mode', 'kids'));
+  // おとなモードは初期非表示。タイトル画面のコナミコマンドで解放（localStorage に保存）。解放前はいつもキッズ
+  let adultOpen = store.get('chinchiro.adult', false) === true;
+  let mode = adultOpen ? R.mode(store.get('chinchiro.mode', 'kids')) : 'kids';
   let zukan = R.zukanList(store.get('chinchiro.zukan', [])).filter(x => x.registered).map(x => x.key);
 
   /* ---------- 画面切り替え ---------- */
   function show(id) {
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-    endShow(); $('banner').hidden = true; $('skipnote').hidden = true;
-    if (id === 'screen-start') { renderStart(); drawRoulette(false); }
+    endShow(); endRoulette(); $('banner').hidden = true; $('skipnote').hidden = true;
+    if (id === 'screen-start') renderStart();
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
   const openModal = id => { $(id).hidden = false; };
@@ -67,8 +69,10 @@
     Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false, skip: [null, null], shonben: 0, skips: 0 });
     disp[0] = disp[1] = MAX_HP;
     show('screen-battle');
-    showBanner(); // 最初のターンも、ターン開始バナー →「振った！」から
+    stopReading('banner');
+    renderStatus(); renderRead();
     track('game_start', { players: 2, max_hp: MAX_HP, mode });
+    runRoulette(() => showBanner()); // 先攻決めルーレット → 最初のターンも、ターン開始バナー →「振った！」から
   }
 
   // 読み取りの停止：カメラ自体は止めず（iPad で止める・つけ直すと重い）、フレームの解析だけを止める。
@@ -90,8 +94,9 @@
     $('banner-hp').textContent = `HP　${PLAYERS[0].short} ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} ${Math.max(0, game.hp[1])}` +
       (game.mon[foe] ? `　（${NAMES[foe]}の${game.mon[foe].name}が待ちかまえている）` : '');
     const prev = game.last[foe]; // 出目越え・天丼の目安：相手が直前のターンに出した目
-    $('banner-prev').hidden = !prev;
-    $('banner-prev').textContent = prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと天丼…！` : '';
+    const first = !game.turns && t === 0 && rlTopic; // 最初のターン：ルーレットのお題を思い出せるように
+    $('banner-prev').hidden = !prev && !first;
+    $('banner-prev').textContent = first ? `🎯 ルーレットの結果：『${rlTopic}』がブルーファースト（先攻）！` : prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと天丼…！` : '';
     b.hidden = false;
     $('turn').classList.toggle('foe', t === 1);
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
@@ -308,8 +313,9 @@
         $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}で天丼！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
         $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
         const dmg = $('show-dmg');
-        dmg.className = 'show-dmg size-' + fx.size;
-        dmg.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<small>ダメージ</small>`;
+        dmg.className = 'show-dmg burst-wrap size-' + fx.size; // ダメージはバースト（ぎざぎざの吹き出し）の上に
+        dmg.innerHTML = '<span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"></span>';
+        dmg.lastChild.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<small>ダメージ</small>`;
         const extra = $('show-extra'); // 出目越え／天丼のお知らせ
         extra.hidden = !(res.atodashi || res.bousou);
         extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
@@ -426,9 +432,39 @@
     if (!known || artMissing.has(src)) return;
     const img = new Image();
     img.alt = m.name;
-    img.onload = () => { if (box.dataset.src !== src) return; box.innerHTML = ''; box.appendChild(img); box.classList.add('has-img'); const st = R.artStyle(md); if (st) box.classList.add(st); };
+    img.onload = () => {
+      if (box.dataset.src !== src) return;
+      box.innerHTML = '<span class="foot" aria-hidden="true"></span>'; box.appendChild(img); box.classList.add('has-img');
+      const st = R.artStyle(md); if (st) box.classList.add(st);
+      const f = footOf(img, src); // 足元の楕円の落ち影：絵の一番下（不透明な所）の位置と幅に合わせる
+      box.style.setProperty('--foot-y', f.y.toFixed(3)); box.style.setProperty('--foot-x', f.x.toFixed(3)); box.style.setProperty('--foot-w', f.w.toFixed(3));
+    };
     img.onerror = () => artMissing.add(src);
     img.src = src;
+  }
+
+  // 透明の切り抜き絵の足元（0〜1。絵の正方形の中での位置）。下から見て最初に不透明になる行と、その少し上までの左右の広がり。
+  // 読めないとき（別オリジン・古い端末など）は下寄りの中央に置く。同じ絵は1回だけ計算する
+  const footCache = new Map();
+  function footOf(img, src) {
+    if (footCache.has(src)) return footCache.get(src);
+    let f = { y: .94, x: .5, w: .5 };
+    try {
+      const N = 128, c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      const k = Math.min(N / img.naturalWidth, N / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      g.drawImage(img, (N - w) / 2, (N - h) / 2, w, h); // object-fit: contain と同じ置き方
+      const a = g.getImageData(0, 0, N, N).data, op = (x, y) => a[(y * N + x) * 4 + 3] > 96;
+      let bottom = -1;
+      for (let y = N - 1; y >= 0 && bottom < 0; y--) for (let x = 0; x < N; x++) if (op(x, y)) { bottom = y; break; }
+      if (bottom >= 0) {
+        let l = N, r = -1;
+        for (let y = Math.max(0, bottom - Math.round(N * .12)); y <= bottom; y++) for (let x = 0; x < N; x++) if (op(x, y)) { if (x < l) l = x; if (x > r) r = x; }
+        f = { y: (bottom + 1) / N, x: (l + r + 1) / 2 / N, w: Math.max(.25, Math.min(.9, (r - l + 1) / N * 1.15)) };
+      }
+    } catch (e) { /* 読めなければ既定の位置 */ }
+    footCache.set(src, f);
+    return f;
   }
 
   function finish(winner) {
@@ -734,10 +770,11 @@
   }
   modeButtons($('mode-pick')); modeButtons($('zd-mode'));
   function setMode(m) {
-    mode = R.mode(m); store.set('chinchiro.mode', mode);
+    mode = adultOpen ? R.mode(m) : 'kids'; store.set('chinchiro.mode', mode);
     renderStart();
   }
   function renderStart() {
+    $('mode-row').hidden = !adultOpen; $('zd-mode').hidden = !adultOpen; // 解放するまでモードの切替は出さない
     document.body.classList.toggle('mode-adult', mode === 'adult'); // おとなモードは落ち着いた配色・手書き風（キッズはビビッド）
     document.body.classList.toggle('mode-kids', mode !== 'adult');
     for (const b of document.querySelectorAll('#mode-pick button')) b.classList.toggle('on', b.dataset.mode === mode);
@@ -745,26 +782,93 @@
     $('btn-zukan').textContent = `📖 モンスター図鑑（${n.have}/${n.total}）`;
   }
 
-  /* ---------- 先攻・後攻決めルーレット（お題を出すだけ。先攻プレイヤーの入れ替えはしない） ---------- */
-  let rlTopic = null, rlTimer = null;
-  function drawRoulette(reroll) {
-    if (reroll) track('roulette_reroll', { from: rlTopic || '' });
-    clearTimeout(rlTimer);
-    const final = R.pickRoulette(Math.random(), rlTopic), el = $('rl-text');
-    el.classList.add('spin');
-    let n = 0;
-    const tick = () => { // 短いシャッフル表示（約0.5秒）
-      if (++n < 8) {
-        el.textContent = R.rouletteText(R.ROULETTE[Math.floor(Math.random() * R.ROULETTE.length)]);
-        rlTimer = setTimeout(tick, 60);
-        return;
-      }
-      rlTimer = null; rlTopic = final;
-      el.textContent = R.rouletteText(final); el.classList.remove('spin');
-      track('roulette_shown', { topic: final, reroll: !!reroll });
+  /* ---------- 先攻・後攻決めルーレット（第16弾：スタート後に全画面で。お題を出すだけ。先攻はいつもブルーファースト） ---------- */
+  // お題がくるくる回って（1.1秒）止まり、結果をバーストで出して（0.7秒）バトルへ。合わせて2秒以内（1.8秒）。
+  // タップでスキップ：回っている間なら結果へ、結果が出ていればすぐバトルへ。お題は表の中から等しい確率（R.pickRoulette）
+  const RL_SPIN = 1100, RL_HOLD = 700;
+  let rlTopic = null, rl = null;
+  function runRoulette(done) {
+    endRoulette();
+    const final = R.pickRoulette(Math.random(), rlTopic), box = $('roulette'), el = $('rl-text');
+    const me = rl = { done, final, timer: 0, stage: 'spin', skipped: false };
+    box.hidden = false; box.classList.remove('stopped'); $('rl-result').hidden = true;
+    const t0 = performance.now();
+    const tick = () => { // だんだん遅くなるシャッフル表示
+      if (rl !== me) return;
+      const el2 = performance.now() - t0, k = el2 / RL_SPIN;
+      if (k >= 1) return rlStop(me);
+      el.textContent = R.ROULETTE[Math.floor(Math.random() * R.ROULETTE.length)];
+      replay(el);
+      me.timer = setTimeout(tick, Math.min(45 + 170 * k * k, RL_SPIN - el2)); // 止まる時刻はこえない
     };
     tick();
   }
+  function rlStop(me) { // 止まった：お題と「この人がブルーファースト（先攻）！」のバースト
+    clearTimeout(me.timer);
+    me.stage = 'result'; rlTopic = me.final;
+    $('rl-text').textContent = me.final; replay($('rl-text'));
+    $('roulette').classList.add('stopped');
+    $('rl-result').hidden = false; replay($('rl-result'));
+    track('roulette_shown', { topic: me.final, skipped: me.skipped });
+    me.timer = setTimeout(() => rlEnd(me), RL_HOLD);
+  }
+  function rlEnd(me) {
+    if (rl !== me) return;
+    clearTimeout(me.timer); rl = null;
+    $('roulette').hidden = true;
+    me.done();
+  }
+  function endRoulette() { if (rl) { clearTimeout(rl.timer); rl = null; } $('roulette').hidden = true; }
+  $('roulette').onclick = () => {
+    if (!rl) return;
+    if (rl.stage === 'spin') { rl.skipped = true; rlStop(rl); } else rlEnd(rl);
+  };
+
+  /* ---------- おとなモードの解放：タイトル画面で スワイプ 上上下下左右左右 → タップ タップ ---------- */
+  // 成功したときだけ音を鳴らす（素材は使わず WebAudio で）。失敗は音も表示もなく、最初から（R.konamiStep）
+  let konami = 0, touch0 = null;
+  function konamiInput(x) {
+    if (adultOpen || $('screen-start').hidden) return;
+    const r = R.konamiStep(konami, x);
+    konami = r.progress;
+    if (r.done) unlockAdult();
+  }
+  function unlockAdult() {
+    adultOpen = true; konami = 0;
+    store.set('chinchiro.adult', true);
+    chime();
+    renderStart();
+    const u = $('unlock'); u.hidden = false; replay(u.firstElementChild);
+    setTimeout(() => { u.hidden = true; }, 1600);
+    track('adult_unlock', {});
+  }
+  function chime() { // ピロリロリン（4音）
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(), t = ac.currentTime + .02;
+      [659, 784, 988, 1319].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'square'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.12, t + i * .09 + .01); g.gain.exponentialRampToValueAtTime(.001, t + i * .09 + .22);
+        o.connect(g); g.connect(ac.destination); o.start(t + i * .09); o.stop(t + i * .09 + .24);
+      });
+      setTimeout(() => ac.close && ac.close(), 1000);
+    } catch (e) { /* 音が出せなくても解放はする */ }
+  }
+  // スワイプとタップを拾う。ボタン（スタート・図鑑など）の上で始まった操作は数えない（ボタンはふつうに押せる）
+  const startEl = $('screen-start');
+  const gStart = (x, y, target) => { touch0 = target.closest('button, .seg, .modal') ? null : { x, y, t: performance.now() }; };
+  const gEnd = (x, y) => {
+    if (!touch0) return;
+    const d = performance.now() - touch0.t, dir = R.swipeDir(x - touch0.x, y - touch0.y);
+    touch0 = null;
+    konamiInput(d > 1200 ? null : dir); // ゆっくりすぎる操作・斜めは失敗
+  };
+  startEl.addEventListener('touchstart', e => { const p = e.changedTouches[0]; gStart(p.clientX, p.clientY, e.target); }, { passive: true });
+  let lastTouch = 0; // タッチのあとに来るマウスのまねイベントは数えない
+  startEl.addEventListener('touchend', e => { const p = e.changedTouches[0]; gEnd(p.clientX, p.clientY); lastTouch = performance.now(); }, { passive: true });
+  startEl.addEventListener('touchcancel', () => { touch0 = null; }, { passive: true });
+  startEl.addEventListener('mousedown', e => { if (performance.now() - lastTouch > 800) gStart(e.clientX, e.clientY, e.target); }); // パソコンではマウスのドラッグで
+  startEl.addEventListener('mouseup', e => { if (performance.now() - lastTouch > 800) gEnd(e.clientX, e.clientY); });
 
   /* ---------- モンスター図鑑 ---------- */
   function openZukan() {
@@ -805,7 +909,6 @@
   $('banner-menu').onclick = () => openModal('dlg-menu');
   for (const b of document.querySelectorAll('#mode-pick button')) b.onclick = () => setMode(b.dataset.mode);
   $('btn-zukan').onclick = openZukan;
-  $('rl-reroll').onclick = () => drawRoulette(true);
   $('menu-zukan').onclick = () => { closeModal('dlg-menu'); openZukan(); };
   $('zukan-close').onclick = () => { closeModal('dlg-zukan'); renderStart(); };
   $('zd-close').onclick = () => closeModal('dlg-zukan-detail');
