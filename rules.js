@@ -138,8 +138,20 @@
   const byKey = {}; for (const m of MONSTERS) byKey[m.key] = m;
   // イラストの場所（無ければ画面側でプレースホルダを出す。画像を置けば自動で差し替わる）
   const ART_DIR = 'assets/monsters/';
-  const artPath = (id, m) => ART_DIR + MODE_SPEC[mode(m)].art(id);
-  const artStyle = m => MODE_SPEC[mode(m)].style; // 画像の見せ方（sticker＝背景つきの四角いシール絵／cutout＝透明の切り抜き絵を枠の上に／''＝そのまま）
+  // 絵のセット（フォルダ・ファイル名・見せ方）。モードの絵を差し替えるときは、ここに足して MODE_SPEC の art を変えるだけ
+  //  style：sticker＝背景つきの四角いシール絵を角丸カードで／cutout＝透明の切り抜き絵を枠と背景の上に／''＝そのまま
+  const ART_SETS = {
+    // 第15弾：ジュニア画像（512×512 WebP・透明。ファイル名は届いたまま。番号は MONSTERS の no）
+    junior: { dir: ART_DIR + 'junior/', style: 'cutout',
+      file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp` },
+    kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
+    adult: { dir: ART_DIR, style: '', file: m => `${m.id}_adult.png` }           // おとな版（まだ無い → 名前の仮表示）
+  };
+  const JUNIOR_NAMES = ['gochigod', 'nyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimander', 'nanpanda', 'dajarex', 'mitsumetiger',
+    'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
+  const artSet = m => ART_SETS[MODE_SPEC[mode(m)].art];
+  const artPath = (mon, m) => artSet(m).dir + artSet(m).file(mon); // mon は MONSTERS の1体
+  const artStyle = m => artSet(m).style;
 
   /* ---------- プレイヤー（「あなた／相手」は使わない） ---------- */
   const PLAYERS = [
@@ -166,18 +178,17 @@
     hifumi: { title: 'ヒフミ… 6ダメージ', text: '{name}が眠ってしまった…' },
     none: { title: '役なし', text: '{name}があらわれた…' }
   };
-  /* ---------- モード（第15弾：幼稚園／ジュニア（小学生）／おとな の3つ） ---------- */
-  // モードごとの中身はここ1か所。絵や説明文ができたら、この表の art / text を差し替えるだけでよい
-  //  text：MONSTERS のどの説明文を使うか（いまは kids / adult の2種類。ジュニア用の文ができたら MONSTERS に junior を足して 'junior' に）
-  //  art ：assets/monsters/ の中のファイル名。style：見せ方（artStyle を参照）
+  /* ---------- モード ---------- */
+  // 画面に出すモードはこの表の順（いまは キッズ／おとな の2つ）。幼稚園／ジュニア／おとな の3モードにするときは、ここに行を足すだけ
+  //  text：MONSTERS のどの説明文を使うか（kids / adult）。art：ART_SETS のどの絵を使うか
+  //  例）kinder: { label: '幼稚園', icon: '🧸', text: 'kids', art: 'kinder' }, junior: { label: 'ジュニア', icon: '🎒', text: 'kids', art: 'junior' }
   const MODE_SPEC = {
-    kinder: { label: '幼稚園', icon: '🧸', text: 'kids', art: id => `${id}_kids.png`, style: 'sticker' },     // 仮：第13弾のシール絵
-    junior: { label: 'ジュニア', icon: '🎒', text: 'kids', art: id => `${id}_junior.webp`, style: 'cutout' }, // 第15弾のジュニア画像（透明・640px）
-    adult: { label: 'おとな', icon: '🍺', text: 'adult', art: id => `${id}_adult.png`, style: '' }            // 絵はまだ無い（仮表示）
+    kids: { label: 'キッズ', icon: '🧒', text: 'kids', art: 'junior' }, // 第15弾：キッズの絵はジュニア画像
+    adult: { label: 'おとな', icon: '🍺', text: 'adult', art: 'adult' }
   };
   const MODES = Object.keys(MODE_SPEC), MODE_LABEL = Object.fromEntries(MODES.map(k => [k, MODE_SPEC[k].label]));
-  const OLD_MODE = { kids: 'junior' }; // 第14弾までの保存値「キッズ」はジュニアに
-  const mode = m => (MODES.includes(m) ? m : OLD_MODE[m] || 'junior'); // 保存値が壊れていたらジュニア
+  const OLD_MODE = { junior: 'kids', kinder: 'kids' }; // 一時期（v19）の保存値はキッズとして読む
+  const mode = m => (MODES.includes(m) ? m : OLD_MODE[m] || 'kids'); // 保存値が壊れていたらキッズ
   const modeText = (x, m) => x[MODE_SPEC[mode(m)].text];
 
   // 役に対応するモンスターと文言。rand: 0〜1 の乱数（役なしの1体を選ぶ。テストでは固定できる）
@@ -230,5 +241,5 @@
   }
   const rouletteText = t => `先攻は『${t}』`;
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

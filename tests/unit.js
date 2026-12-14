@@ -56,14 +56,17 @@ eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあ�
 }
 // 第9弾：モンスターID・イラストの場所・プレイヤー表記・文言・演出の強さ
 {
-  const { PLAYERS, artPath, artStyle, MODES, MODE_LABEL, bannerText, readText, effect, SUMMON_WORD } = DiceRules;
+  const { PLAYERS, artPath, artStyle, MODES, MODE_LABEL, ART_SETS, bannerText, readText, effect, SUMMON_WORD } = DiceRules;
   const ids = MONSTERS.map(m => m.id);
   eq('モンスターIDは19個・重複なし・半角英小文字', [new Set(ids).size, ids.every(i => /^[a-z]+$/.test(i))], [19, true]);
   eq('ごちゴッドのID', MONSTERS[0].id, 'gochigod');
-  eq('モードは 幼稚園／ジュニア／おとな の3つ', [MODES, MODES.map(k => MODE_LABEL[k])], [['kinder', 'junior', 'adult'], ['幼稚園', 'ジュニア', 'おとな']]);
-  eq('イラストのファイル名はモードで切り替わる', [artPath('gochigod', 'kinder'), artPath('gochigod', 'junior'), artPath('gochigod', 'adult'), artPath('gochigod', '??')], ['assets/monsters/gochigod_kids.png', 'assets/monsters/gochigod_junior.webp', 'assets/monsters/gochigod_adult.png', 'assets/monsters/gochigod_junior.webp']);
-  eq('見せ方：幼稚園はシール絵、ジュニアは切り抜き、おとなはそのまま', ['kinder', 'junior', 'adult'].map(artStyle), ['sticker', 'cutout', '']);
-  eq('ジュニア画像は全員分（ID どおりの名前）', MONSTERS.map(m => artPath(m.id, 'junior')).every((p, i) => p === `assets/monsters/${MONSTERS[i].id}_junior.webp`), true);
+  const G = MONSTERS[0], N2 = MONSTERS[1], N12 = MONSTERS[11];
+  eq('画面に出すモードは キッズ／おとな の2つ', [MODES, MODES.map(k => MODE_LABEL[k])], [['kids', 'adult'], ['キッズ', 'おとな']]);
+  eq('イラストのファイル：キッズはジュニア画像、おとなは _adult、知らないモードはキッズ', [artPath(G, 'kids'), artPath(G, 'adult'), artPath(G, '??')], ['assets/monsters/junior/junior_01_gochigod.webp', 'assets/monsters/gochigod_adult.png', 'assets/monsters/junior/junior_01_gochigod.webp']);
+  eq('ジュニア画像のファイル名は届いたまま（2 nyanyadon・12 gomasurinu）', [artPath(N2, 'kids'), artPath(N12, 'kids')], ['assets/monsters/junior/junior_02_nyanyadon.webp', 'assets/monsters/junior/junior_12_gomasurinu.webp']);
+  eq('ジュニア画像は19体ぶん、番号どおり', MONSTERS.map(m => artPath(m, 'kids').match(/junior_(\d\d)_/)[1] * 1), MONSTERS.map(m => m.no));
+  eq('見せ方：キッズ（ジュニア画像）は切り抜き、おとなはそのまま', ['kids', 'adult'].map(artStyle), ['cutout', '']);
+  eq('予備の絵のセット（幼稚園候補＝第13弾のシール絵）はデータだけある', [ART_SETS.kinder.file(G), ART_SETS.kinder.style], ['gochigod_kids.png', 'sticker']);
   eq('召喚で出るモンスターにIDがある', summon(yaku([4, 5, 6])).monster.id, 'jimander');
   eq('プレイヤー名', PLAYERS.map(p => p.name), ['ブルーファースト', 'レッドセカンド']);
   eq('ターン開始バナーの文言', [bannerText(0), bannerText(1)], ['ブルーよ！お椀のなかにサイコロ３つ入れてチロモン召喚せよ！', 'レッドよ！お椀のなかにサイコロ３つ入れてチロモン召喚せよ！']);
@@ -73,16 +76,16 @@ eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあ�
   eq('カットインは必殺技（ピンゾロ・ゾロ目・シゴロ）だけ', [[1, 1, 1], [3, 3, 3], [4, 5, 6], [2, 2, 5], [1, 3, 6], [1, 2, 3]].map(d => effect(calcDamage(d), 10).cutin), [true, true, true, false, false, false]);
 }
 // キッズ／おとなモード：名前は共通、説明文だけ切り替わる
-eq('モード切替で説明文が変わる（幼稚園・ジュニアはキッズの文）', ['kinder', 'junior', 'adult'].map(m => describe('shigoro', m)), ['連続エネルギー波が得意なモンスター', '連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);
-eq('知らないモードはジュニア、前の「kids」もジュニア', [mode('xxx'), mode(undefined), mode('kids'), mode('adult'), mode('kinder')], ['junior', 'junior', 'junior', 'adult', 'kinder']);
+eq('モード切替で説明文が変わる', ['kids', 'adult'].map(m => describe('shigoro', m)), ['連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);
+eq('知らないモードはキッズ。一時期の保存値 junior / kinder もキッズ', [mode('xxx'), mode(undefined), mode('junior'), mode('kinder'), mode('adult')], ['kids', 'kids', 'kids', 'kids', 'adult']);
 {
   const { zukanRegister: zr, zukanDetail: zd } = DiceRules;
   const reg = zr([], 'hifumi').reg; // どのモードで出会っても、登録は key だけ
-  eq('図鑑の「見た」はモード共通', ['kinder', 'junior', 'adult'].map(m => zd(reg, 'hifumi', m).registered), [true, true, true]);
+  eq('図鑑の「見た」はモード共通', ['kids', 'adult'].map(m => zd(reg, 'hifumi', m).registered), [true, true]);
 }
 {
   const reg = ['shigoro'];
-  const k = zukanDetail(reg, 'shigoro', 'junior'), a = zukanDetail(reg, 'shigoro', 'adult');
+  const k = zukanDetail(reg, 'shigoro', 'kids'), a = zukanDetail(reg, 'shigoro', 'adult');
   eq('図鑑の詳細：モードで説明だけ切り替わる', [k.name, a.name, k.text, a.text], ['ジマンダー', 'ジマンダー', '連続エネルギー波が得意なモンスター', '自慢話が止まらないモンスター']);
 }
 // 図鑑：登録・未登録
@@ -96,7 +99,7 @@ eq('知らないモードはジュニア、前の「kids」もジュニア', [mo
   eq('2回目は新規ではない', [r.isNew, zukanCount(r.reg).have], [false, 1]);
   reg = zukanRegister(reg, 'pinzoro').reg;
   eq('図鑑順に並ぶ', reg, ['pinzoro', 'shigoro']);
-  eq('未登録の詳細は「まだ出会っていない」', [zukanDetail(reg, 'hifumi', 'junior').registered, zukanDetail(reg, 'hifumi', 'junior').name, zukanDetail(reg, 'hifumi', 'adult').text.startsWith('まだ出会っていない')], [false, '？？？', true]);
+  eq('未登録の詳細は「まだ出会っていない」', [zukanDetail(reg, 'hifumi', 'kids').registered, zukanDetail(reg, 'hifumi', 'kids').name, zukanDetail(reg, 'hifumi', 'adult').text.startsWith('まだ出会っていない')], [false, '？？？', true]);
   eq('壊れた保存値（知らない key・重複）は無視', zukanCount(['shigoro', 'shigoro', 'zzz']).have, 1);
   eq('知らない key は登録しない', zukanRegister([], 'zzz').isNew, false);
 }

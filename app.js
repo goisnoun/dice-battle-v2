@@ -50,7 +50,7 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 保存できなくても遊べる */ } }
   };
-  let mode = R.mode(store.get('chinchiro.mode', 'junior')); // 第14弾までの「kids」はジュニアとして読む
+  let mode = R.mode(store.get('chinchiro.mode', 'kids'));
   let zukan = R.zukanList(store.get('chinchiro.zukan', [])).filter(x => x.registered).map(x => x.key);
 
   /* ---------- 画面切り替え ---------- */
@@ -412,11 +412,12 @@
   }
   // イラスト：rules.js の artPath（モードごとのファイル）があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
   // イラスト：assets/monsters/<id>_<mode>.png があれば表示。無ければ名前テキスト＋シルエットのプレースホルダ
-  // 見せ方はモードごと（rules.js の artStyle）：幼稚園＝背景つきのシール絵をカードで（sticker）、ジュニア＝透明の切り抜き絵を枠の上に（cutout）、おとな＝そのまま
+  // 見せ方は絵のセットごと（rules.js の ART_SETS / artStyle）：cutout＝透明の切り抜き絵を正方形の枠に contain・中央揃え、sticker＝シール絵をカードで
+  // 読み込めないとき（ファイルが無い・壊れている）は名前の仮表示のまま。ゲームは止まらない
   // （読み込めなかった画像は覚えておき、同じ画面で何度も取りに行かない。画像を置いたらページを読み込み直すと出る）
   const artMissing = new Set();
   function setArt(box, m, md, known) {
-    const src = known ? R.artPath(m.id, md) : '';
+    const src = known ? R.artPath(m, md) : '';
     box.dataset.src = src;
     box.classList.toggle('unknown', !known);
     box.classList.remove('has-img', 'sticker', 'cutout');
@@ -722,7 +723,7 @@
     octx.fillStyle = color; octx.textAlign = 'center'; octx.fillText(text, x, y + 3 * dpr);
   }
 
-  /* ---------- モード（幼稚園／ジュニア／おとな。ボタンは rules.js の MODE_SPEC から作る） ---------- */
+  /* ---------- モード（キッズ／おとな。ボタンは rules.js の MODE_SPEC から作る） ---------- */
   function modeButtons(box) {
     box.innerHTML = '';
     for (const k of R.MODES) {
@@ -737,9 +738,8 @@
     renderStart();
   }
   function renderStart() {
-    document.body.classList.toggle('mode-adult', mode === 'adult'); // おとなモードは落ち着いた配色・手書き風（幼稚園・ジュニアはビビッド＝mode-kids）
+    document.body.classList.toggle('mode-adult', mode === 'adult'); // おとなモードは落ち着いた配色・手書き風（キッズはビビッド）
     document.body.classList.toggle('mode-kids', mode !== 'adult');
-    for (const k of R.MODES) document.body.classList.toggle('mode-' + k, mode === k);
     for (const b of document.querySelectorAll('#mode-pick button')) b.classList.toggle('on', b.dataset.mode === mode);
     const n = R.zukanCount(zukan);
     $('btn-zukan').textContent = `📖 モンスター図鑑（${n.have}/${n.total}）`;
