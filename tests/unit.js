@@ -62,8 +62,8 @@ eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあ�
   eq('ごちゴッドのID', MONSTERS[0].id, 'gochigod');
   const G = MONSTERS[0], N2 = MONSTERS[1], N12 = MONSTERS[11];
   eq('画面に出すモードは キッズ／おとな の2つ', [MODES, MODES.map(k => MODE_LABEL[k])], [['kids', 'adult'], ['キッズ', 'おとな']]);
-  eq('イラストのファイル：キッズはジュニア画像、おとなは _adult、知らないモードはキッズ', [artPath(G, 'kids'), artPath(G, 'adult'), artPath(G, '??')], ['assets/monsters/junior/junior_01_gochigod.webp', 'assets/monsters/gochigod_adult.png', 'assets/monsters/junior/junior_01_gochigod.webp']);
-  eq('ジュニア画像のファイル名は届いたまま（2 nyanyadon・12 gomasurinu）', [artPath(N2, 'kids'), artPath(N12, 'kids')], ['assets/monsters/junior/junior_02_nyanyadon.webp', 'assets/monsters/junior/junior_12_gomasurinu.webp']);
+  eq('イラストのファイル：キッズはジュニア画像、おとなは _adult、知らないモードはキッズ', [artPath(G, 'kids'), artPath(G, 'adult'), artPath(G, '??')], ['assets/monsters/junior/junior_01_gochigod.webp?v=2', 'assets/monsters/gochigod_adult.png', 'assets/monsters/junior/junior_01_gochigod.webp?v=2']);
+  eq('ジュニア画像のファイル名は届いたまま（2 nyanyadon・12 gomasurinu）', [artPath(N2, 'kids'), artPath(N12, 'kids')], ['assets/monsters/junior/junior_02_nyanyadon.webp?v=2', 'assets/monsters/junior/junior_12_gomasurinu.webp?v=2']);
   eq('ジュニア画像は19体ぶん、番号どおり', MONSTERS.map(m => artPath(m, 'kids').match(/junior_(\d\d)_/)[1] * 1), MONSTERS.map(m => m.no));
   eq('見せ方：キッズ（ジュニア画像）は切り抜き、おとなはそのまま', ['kids', 'adult'].map(artStyle), ['cutout', '']);
   eq('予備の絵のセット（幼稚園候補＝第13弾のシール絵）はデータだけある', [ART_SETS.kinder.file(G), ART_SETS.kinder.style], ['gochigod_kids.png', 'sticker']);

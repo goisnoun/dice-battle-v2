@@ -142,7 +142,8 @@
   //  style：sticker＝背景つきの四角いシール絵を角丸カードで／cutout＝透明の切り抜き絵を枠と背景の上に／''＝そのまま
   const ART_SETS = {
     // 第15弾：ジュニア画像（512×512 WebP・透明。ファイル名は届いたまま。番号は MONSTERS の no）
-    junior: { dir: ART_DIR + 'junior/', style: 'cutout',
+    // ver：絵を差し替えたら1つ増やす（パスに ?v= が付き、端末に古い絵が残らない）。v2＝03 サンサンバード差し替え（2026-12-14）
+    junior: { dir: ART_DIR + 'junior/', style: 'cutout', ver: 2,
       file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp` },
     kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
     adult: { dir: ART_DIR, style: '', file: m => `${m.id}_adult.png` }           // おとな版（まだ無い → 名前の仮表示）
@@ -150,7 +151,7 @@
   const JUNIOR_NAMES = ['gochigod', 'nyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimander', 'nanpanda', 'dajarex', 'mitsumetiger',
     'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
   const artSet = m => ART_SETS[MODE_SPEC[mode(m)].art];
-  const artPath = (mon, m) => artSet(m).dir + artSet(m).file(mon); // mon は MONSTERS の1体
+  const artPath = (mon, m) => { const a = artSet(m); return a.dir + a.file(mon) + (a.ver ? '?v=' + a.ver : ''); }; // mon は MONSTERS の1体
   const artStyle = m => artSet(m).style;
 
   /* ---------- プレイヤー（「あなた／相手」は使わない） ---------- */
