@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -96,6 +96,14 @@
        ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す。ションベンは第1段の前に「ションベン！」のカットイン（第0段） -->
   <div id="show" class="show" hidden>
     <div class="show-fx" aria-hidden="true"><div class="fx-bleed"></div><div class="fx-lines"></div></div>
+    <!-- 第19弾：カットイン（ピンゾロ／ゾロ目／シゴロ）。暗転→斜めの帯で顔アップ→全体＋黒帯→炎・光・火の粉。絵は召喚するモンスターの絵だけ -->
+    <div id="show-ci" class="show-ci" hidden aria-hidden="true">
+      <div class="ci-full"><div class="ci-glow"></div><img alt=""></div>
+      <div class="ci-face"><img alt=""></div>
+      <div class="ci-fire"></div>
+      <div class="ci-flash"></div>
+      <div class="ci-bar top"></div><div class="ci-bar bot"></div>
+    </div>
     <div id="show-0" class="show-step s0" hidden>
       <div class="shonben-band"><div id="show-0-who" class="shonben-who"></div><div class="shonben-word">💦 ションベン！</div><div class="shonben-sub">サイコロがお椀から飛び出した！</div></div>
     </div>
@@ -258,8 +266,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=24"></script>
-<script src="vision.js?v=24"></script>
-<script src="app.js?v=24"></script>
+<script src="rules.js?v=25"></script>
+<script src="vision.js?v=25"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>

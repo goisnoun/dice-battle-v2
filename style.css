@@ -285,6 +285,78 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .show.y-pinzoro .show-yaku { background: linear-gradient(90deg, #f59e0b, #fff176, #f59e0b); color: #7a1010; text-shadow: none; }
 .show.y-pinzoro .show-name { -webkit-text-fill-color: var(--yel); }
 .show.y-hifumi .show-fx { --c: rgba(99, 102, 241, .14); --ce: rgba(79, 70, 229, .26); --lines: rgba(23, 22, 29, .22); }
+
+/* ---------- 第19弾：カットイン（ピンゾロ／ゾロ目／シゴロ。約1.5秒、タップでスキップ） ----------
+   0〜.15秒 暗転 → .1〜.33秒 斜めの帯が開く（顔アップが横に流れる） → .75〜.97秒 帯が全画面に開いて全体＋上下の黒帯 → 炎・光・火の粉
+   色：先攻（.p0）は青、後攻（.p1）は赤。文字は乗せない（素材は絵1枚とCSSのグラデーションだけ） */
+.show-ci { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #07070c; pointer-events: none;
+  --ci-a: #8fe6ff; --ci-b: #2f6bff; --ci-c: #0a1a4a; --ci-w: #eaffff; }
+.show.p1 .show-ci { --ci-a: #ffd36b; --ci-b: #ff4a1c; --ci-c: #4a0a05; --ci-w: #fff4cf; }
+.show-ci.play { animation: ci-dark .15s ease-out both; }
+@keyframes ci-dark { from { background-color: rgba(7, 7, 12, 0); } to { background-color: #07070c; } }
+/* 帯の形（画面全体に対する clip-path。4点そろえてアニメーションさせる） */
+.ci-face, .ci-full { position: absolute; inset: 0; }
+.ci-face { overflow: hidden; background: radial-gradient(ellipse 70% 60% at 50% 52%, var(--ci-b), var(--ci-c) 75%);
+  clip-path: polygon(0 58%, 100% 44%, 100% 44%, 0 58%); }
+.ci-face img { position: absolute; max-width: none; object-fit: contain; filter: drop-shadow(0 0 14px var(--ci-a)); }
+.show-ci.play .ci-face { animation: ci-band .97s ease-out both; }
+.show-ci.play .ci-face img { animation: ci-pan .95s linear both; }
+@keyframes ci-band {
+  0%, 10% { clip-path: polygon(0 58%, 100% 44%, 100% 44%, 0 58%); }
+  34% { clip-path: polygon(0 36%, 100% 28%, 100% 62%, 0 74%); }
+  78% { clip-path: polygon(0 36%, 100% 28%, 100% 62%, 0 74%); opacity: 1; }
+  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); opacity: 0; } }
+@keyframes ci-pan { from { transform: translateX(7vw) scale(1.04); } to { transform: translateX(-7vw) scale(1); } }
+/* 全体：帯の形から全画面へ開き、ゆっくり顔に寄る */
+.ci-full { display: grid; place-items: center; opacity: 0;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, var(--ci-b) 0, var(--ci-c) 62%, #07070c 100%); }
+.ci-glow { position: absolute; inset: -20%;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 255, 255, .16) 0 1.4deg, transparent 1.4deg 7deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 60%); mask-image: radial-gradient(circle at 50% 50%, transparent 0 18%, #000 60%); }
+.ci-full img { position: relative; width: min(88vw, 64vh); height: min(88vw, 64vh); object-fit: contain; filter: drop-shadow(0 0 22px var(--ci-a)) drop-shadow(0 0 4px var(--ci-w)); }
+.show-ci.panel .ci-full img { border: 4px solid #000; border-radius: 6px; background: #fff; }
+.show-ci.play .ci-full { animation: ci-open .22s .75s ease-out both; }
+.show-ci.play .ci-full img { animation: ci-push .75s .75s ease-out both; }
+.show-ci.play .ci-glow { animation: ci-spin 1.5s linear both; }
+@keyframes ci-open { from { opacity: 1; clip-path: polygon(0 36%, 100% 28%, 100% 62%, 0 74%); } to { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } }
+@keyframes ci-push { from { transform: scale(1.18); } to { transform: scale(1.04); } }
+@keyframes ci-spin { from { transform: rotate(0); } to { transform: rotate(14deg); } }
+/* 上下の黒帯（映画のように） */
+.ci-bar { position: absolute; left: 0; right: 0; z-index: 3; height: 11vh; background: #000; }
+.ci-bar.top { top: 0; box-shadow: 0 2px 0 var(--ci-a); } .ci-bar.bot { bottom: 0; box-shadow: 0 -2px 0 var(--ci-a); }
+.show-ci.play .ci-bar.top { animation: ci-bar-t .2s .78s ease-out both; }
+.show-ci.play .ci-bar.bot { animation: ci-bar-b .2s .78s ease-out both; }
+@keyframes ci-bar-t { from { transform: translateY(-101%); } to { transform: none; } }
+@keyframes ci-bar-b { from { transform: translateY(101%); } to { transform: none; } }
+/* 切り替わりの光 */
+.ci-flash { position: absolute; inset: 0; z-index: 2; background: radial-gradient(circle at 50% 50%, #fff 0, var(--ci-a) 45%, transparent 80%); opacity: 0; }
+.show-ci.play .ci-flash { animation: ci-flash .28s .72s ease-out both; }
+@keyframes ci-flash { 0% { opacity: 0; } 30% { opacity: .85; } 100% { opacity: 0; } }
+/* 下から立ちのぼる炎：縦長の楕円グラデーションを横に並べて、上下にゆらす */
+.ci-fire::before { content: ''; position: absolute; left: -5%; right: -5%; bottom: 0; height: 52%; opacity: 0; mix-blend-mode: screen; filter: blur(6px); transform-origin: 50% 100%;
+  background:
+    radial-gradient(ellipse 7% 60% at 8% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 9% 80% at 24% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 6% 55% at 39% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 10% 90% at 55% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 7% 62% at 71% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 9% 78% at 86% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    radial-gradient(ellipse 6% 50% at 98% 100%, var(--ci-w), var(--ci-a) 35%, var(--ci-b) 65%, transparent 72%),
+    linear-gradient(to top, var(--ci-b), transparent 45%); }
+.show-ci.play .ci-fire::before { animation: ci-rise .75s .75s ease-out both, ci-flicker .12s .75s steps(2) 6 alternate; }
+@keyframes ci-rise { from { opacity: 0; transform: scaleY(.2); } 40% { opacity: 1; } to { opacity: .9; transform: scaleY(1); } }
+@keyframes ci-flicker { from { filter: blur(6px); } to { filter: blur(6px) brightness(1.25); } }
+/* 炎のもや：ぼかした楕円のグラデーションが手前を横に流れる／火の粉：光る粒が舞い上がる */
+.ci-fire { position: absolute; inset: 0; z-index: 2; overflow: hidden; }
+.ci-fire .flame { position: absolute; left: -90%; top: var(--y); width: 110%; height: 11%; border-radius: 50%; opacity: 0; mix-blend-mode: screen; filter: blur(5px);
+  background: radial-gradient(ellipse 60% 50% at 78% 50%, var(--ci-w) 0, var(--ci-a) 18%, var(--ci-b) 45%, transparent 70%); transform: scaleY(var(--s)); }
+.show-ci.play .flame { animation: ci-flame var(--t) var(--d) ease-in-out both; }
+@keyframes ci-flame { 0% { opacity: 0; transform: translateX(0) scaleY(var(--s)); } 25% { opacity: .85; } 70% { opacity: .7; } 100% { opacity: 0; transform: translateX(180vw) scaleY(calc(var(--s) * .55)); } }
+.ci-fire .spark { position: absolute; left: var(--x); top: var(--y); width: var(--z); height: var(--z); border-radius: 50%; opacity: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle, #fff 0, var(--ci-a) 40%, transparent 70%); box-shadow: 0 0 8px var(--ci-a); }
+.show-ci.play .spark { animation: ci-spark .75s var(--d) ease-out both; }
+@keyframes ci-spark { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -34vh); } }
+@media (prefers-reduced-motion: reduce) { .show-ci.play .ci-face img, .show-ci.play .ci-glow, .show-ci.play .flame, .show-ci.play .spark { animation: none; } }
 /* 第2段：ダメージ発表 */
 .show-who { font-size: clamp(16px, 4vw, 24px); font-weight: 900; }
 .show-who.bubble { padding: 6px 18px; }

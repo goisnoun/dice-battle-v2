@@ -66,6 +66,14 @@ eq('役なしの文言に名前', S([1, 3, 6], 0).text, 'カラオケンがあ�
   eq('ジュニア画像のファイル名は届いたまま（2 nyanyadon・12 gomasurinu）', [artPath(N2, 'kids'), artPath(N12, 'kids')], ['assets/monsters/junior/junior_02_nyanyadon.webp?v=2', 'assets/monsters/junior/junior_12_gomasurinu.webp?v=2']);
   eq('ジュニア画像は19体ぶん、番号どおり', MONSTERS.map(m => artPath(m, 'kids').match(/junior_(\d\d)_/)[1] * 1), MONSTERS.map(m => m.no));
   eq('見せ方：キッズ（ジュニア画像）は切り抜き、おとなはコマ絵', ['kids', 'adult'].map(artStyle), ['cutout', 'panel']);
+  { // 第19弾：カットインの顔アップ位置
+    const { artFace, MONSTERS: MS } = DiceRules, mon = no => MS.find(m => m.no === no);
+    eq('カットイン：ジュニア07の顔の位置', artFace(mon(7), 'kids'), { x: .43, y: .34, s: .31 });
+    eq('カットイン：おとな01の顔の位置', artFace(mon(1), 'adult'), { x: .68, y: .33, s: .20 });
+    eq('カットイン：表に無い絵は上寄りの中央', artFace(mon(19), 'kids'), { x: .5, y: .4, s: .4 });
+    eq('カットイン：出る役（No.1〜7）の顔はどちらのモードも表にある', [1, 2, 3, 4, 5, 6, 7].every(n => ART_SETS.junior.face[n] && ART_SETS.adult.face[n]), true);
+    eq('カットインが出る役：ピンゾロ・ゾロ目・シゴロだけ', [[1, 1, 1], [2, 2, 2], [4, 5, 6], [1, 2, 3], [2, 2, 5], [2, 3, 5]].map(d => effect(DiceRules.calcDamage(d), 10).cutin), [true, true, true, false, false, false]);
+  }
   eq('おとなの絵は19体とも adult/ の番号どおりのファイル', MONSTERS.map(m => artPath(m, 'adult')).every((p, i) => p.startsWith(`assets/monsters/adult/adult_${String(i + 1).padStart(2, '0')}_`) && p.endsWith('.webp?v=1')), true);
   eq('おとなのファイル名（2・7 は ID と違う名前）', [2, 7, 12, 19].map(n => artPath(MONSTERS[n - 1], 'adult')), ['assets/monsters/adult/adult_02_niyanyadon.webp?v=1', 'assets/monsters/adult/adult_07_jimanda.webp?v=1', 'assets/monsters/adult/adult_12_gomasurine.webp?v=1', 'assets/monsters/adult/adult_19_kuraikurai.webp?v=1']);
   eq('予備の絵のセット（幼稚園候補＝第13弾のシール絵）はデータだけある', [ART_SETS.kinder.file(G), ART_SETS.kinder.style], ['gochigod_kids.png', 'sticker']);

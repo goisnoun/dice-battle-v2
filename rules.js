@@ -145,11 +145,14 @@
     // 第15弾：ジュニア画像（512×512 WebP・透明。ファイル名は届いたまま。番号は MONSTERS の no）
     // ver：絵を差し替えたら1つ増やす（パスに ?v= が付き、端末に古い絵が残らない）。v2＝03 サンサンバード差し替え（2026-12-14）
     junior: { dir: ART_DIR + 'junior/', style: 'cutout', ver: 2,
-      file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp` },
+      file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp`,
+      // 第19弾：カットインで顔をアップにする位置（番号: [顔の中心x, 中心y, 顔の幅]。どれも絵の幅を1とした割合）。カットインが出る No.1〜7 だけ
+      face: { 1: [.50, .33, .27], 2: [.50, .55, .42], 3: [.49, .47, .18], 4: [.50, .53, .55], 5: [.54, .47, .30], 6: [.51, .47, .45], 7: [.43, .34, .31] } },
     kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
     // おとな版：512×512 WebP・背景つきのコマ絵（透過なし）。ファイル名は届いたまま。番号は MONSTERS の no
     adult: { dir: ART_DIR + 'adult/', style: 'panel', ver: 1,
-      file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.webp` }
+      file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.webp`,
+      face: { 1: [.68, .33, .20], 2: [.27, .52, .12], 3: [.49, .40, .14], 4: [.67, .50, .22], 5: [.63, .38, .20], 6: [.64, .40, .20], 7: [.61, .38, .16] } }
   };
   const JUNIOR_NAMES = ['gochigod', 'nyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimander', 'nanpanda', 'dajarex', 'mitsumetiger',
     'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
@@ -158,6 +161,9 @@
   const artSet = m => ART_SETS[MODE_SPEC[mode(m)].art];
   const artPath = (mon, m) => { const a = artSet(m); return a.dir + a.file(mon) + (a.ver ? '?v=' + a.ver : ''); }; // mon は MONSTERS の1体
   const artStyle = m => artSet(m).style;
+  // カットインの顔アップの位置。表に無い絵は、上寄りの中央を大きめに
+  const FACE_DEFAULT = [.5, .4, .4];
+  const artFace = (mon, m) => { const f = (artSet(m).face || {})[mon.no] || FACE_DEFAULT; return { x: f[0], y: f[1], s: f[2] }; };
 
   /* ---------- プレイヤー（「あなた／相手」は使わない） ---------- */
   const PLAYERS = [
@@ -268,5 +274,5 @@
     return null;
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

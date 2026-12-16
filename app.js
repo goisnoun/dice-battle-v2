@@ -71,6 +71,7 @@
     show('screen-battle');
     stopReading('banner');
     renderStatus(); renderRead();
+    preloadCutin();
     track('game_start', { players: 2, max_hp: MAX_HP, mode });
     runRoulette(() => showBanner()); // 先攻決めルーレット → 最初のターンも、ターン開始バナー →「振った！」から
   }
@@ -290,8 +291,14 @@
 
     const show = $('show'), s1 = $('show-1'), s2 = $('show-2');
     show.className = 'show p' + t + ' y-' + res.yaku.id + (fx.cutin ? ' cut' : '') + (shonben ? ' shonben' : '');
-    $('show-0').hidden = true;
-    runShow((shonben ? [
+    $('show-0').hidden = true; $('show-ci').hidden = true;
+    const ciSrc = R.artPath(sm.monster, mode), useCi = fx.cutin && !shonben && !artMissing.has(ciSrc);
+    runShow((useCi ? [
+      { ms: CI_MS, enter() { // 第0段（ピンゾロ・ゾロ目・シゴロだけ）：カットイン。タップで飛ばせる（runShow）
+        s1.hidden = true; s2.hidden = true;
+        cutin(sm.monster, ciSrc);
+      } }
+    ] : []).concat(shonben ? [
       { ms: 1300, enter() { // 第0段（ションベンだけ）：「ションベン！」のカットイン
         $('show-0').hidden = false; s1.hidden = true; s2.hidden = true;
         $('show-0-who').textContent = `${ICON[t]} ${NAMES[t]}`;
@@ -299,7 +306,7 @@
       } }
     ] : []).concat([
       { ms: res.instant ? 1600 : fx.cutin ? 1500 : 1200, enter() { // 第1段：モンスター出現（名前・イラスト・役名・説明文）
-        $('show-0').hidden = true; s1.hidden = false; s2.hidden = true;
+        $('show-0').hidden = true; $('show-ci').hidden = true; s1.hidden = false; s2.hidden = true;
         $('show-yaku').textContent = res.instant ? 'ピンゾロ！ 一撃必殺！' : res.yaku.name;
         setArt($('show-art'), sm.monster, mode, true);
         $('show-name').textContent = sm.name;
@@ -309,7 +316,7 @@
         replay(s1);
       } },
       { ms: res.instant ? 1600 : 1500, enter() { // 第2段：ダメージ発表（目3つ・合計ダメージ・シェイク・HPバーが減っていく）
-        $('show-0').hidden = true; s1.hidden = true; s2.hidden = false;
+        $('show-0').hidden = true; $('show-ci').hidden = true; s1.hidden = true; s2.hidden = false;
         $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}で天丼！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
         $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
         const dmg = $('show-dmg');
@@ -387,7 +394,38 @@
     showRun = { next, stop() { clearTimeout(timer); showRun = null; } };
     next();
   }
-  function endShow() { if (showRun) showRun.stop(); $('show').hidden = true; $('show-next').hidden = true; $('show').classList.remove('waiting'); finishHp(); }
+  function endShow() { if (showRun) showRun.stop(); $('show').hidden = true; $('show-ci').hidden = true; $('show-next').hidden = true; $('show').classList.remove('waiting'); finishHp(); }
+  /* ---------- カットイン（第19弾）：暗転→斜めの帯が開いて顔アップが横に流れる→帯が全画面に開いて全体＋黒帯→炎・光・火の粉 ---------- */
+  // 動きは style.css（.show-ci の各アニメーション。合わせて約1.5秒）。ここでは顔の位置に合わせて絵を置くだけ。色は .show.p0（青）／.p1（赤）
+  const CI_MS = 1500;
+  function cutin(mon, src) {
+    const ci = $('show-ci'), f = R.artFace(mon, mode), panel = R.artStyle(mode) === 'panel';
+    ci.hidden = false;
+    ci.classList.toggle('panel', panel);
+    const W = ci.clientWidth || innerWidth, H = ci.clientHeight || innerHeight;
+    // 顔アップ：帯（画面の高さの約3割）に顔がおさまる大きさ。背景つきのコマ絵は、横に流しても帯からはみ出さないように大きめに
+    const faceW = Math.min(W * .6, H * .46);
+    let iw = faceW / f.s;
+    if (panel) iw = Math.max(iw, .58 * W / Math.max(.05, f.x), .58 * W / Math.max(.05, 1 - f.x), .26 * H / Math.max(.05, f.y), .26 * H / Math.max(.05, 1 - f.y));
+    const face = ci.querySelector('.ci-face img');
+    face.src = src;
+    Object.assign(face.style, { width: iw + 'px', height: iw + 'px', left: (W / 2 - f.x * iw) + 'px', top: (H * .51 - f.y * iw) + 'px' });
+    const full = ci.querySelector('.ci-full img');
+    full.src = src;
+    full.style.transformOrigin = `${f.x * 100}% ${f.y * 100}%`; // 全体はゆっくり顔に寄る
+    const fire = ci.querySelector('.ci-fire');
+    if (!fire.childElementCount) { // 炎のもや6つ・火の粉24個（CSSのグラデーションだけ。位置と速さはばらばらに）
+      let h = '';
+      for (let i = 0; i < 6; i++) h += `<i class="flame" style="--y:${[6, 16, 64, 74, 82, 90][i]}%;--d:${.55 + i * .08}s;--t:${.7 + (i % 3) * .12}s;--s:${.8 + (i % 2) * .5}"></i>`;
+      for (let i = 0; i < 24; i++) h += `<b class="spark" style="--x:${(i * 37) % 100}%;--y:${55 + (i * 23) % 45}%;--d:${.7 + (i % 6) * .08}s;--dx:${((i * 29) % 21) - 10}vw;--z:${4 + (i % 4) * 2}px"></b>`;
+      fire.innerHTML = h;
+    }
+    replay(ci);
+  }
+  // 大きい役のモンスター（No.1〜7）の絵を先に読んでおく（カットインの最初に絵が間に合うように）
+  function preloadCutin() {
+    R.MONSTERS.filter(m => m.no <= 7).forEach(m => { const src = R.artPath(m, mode), im = new Image(); im.onerror = () => artMissing.add(src); im.src = src; });
+  }
   const replay = el => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); }; // CSSアニメーションをもう一度
   function shake(level) { // 画面シェイク（1回の攻撃で1回だけ）
     const b = $('screen-battle');
