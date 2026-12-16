@@ -62,7 +62,9 @@ button { font: inherit; color: inherit; }
 
 /* ---------- スタート／結果 ---------- */
 #screen-start, #screen-result { align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
-#screen-start { align-items: safe center; }
+/* 第18弾：タイトル画面はスクロールさせない（スワイプはコナミコマンド用）。ルールは「📜 ルール」の別ページへ */
+#screen-start { overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
 .start-box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; text-align: center; margin: auto 0; }
 h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .logo { position: relative; display: grid; place-items: center; padding: 26px 0 20px; }
@@ -77,6 +79,11 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .small { font-size: 13px; color: var(--sub); margin: 0; line-height: 1.5; }
 .rule-mini { text-align: left; padding: 12px 12px 12px 30px; margin: 0; line-height: 1.7; }
 .rule-mini b { color: var(--foe-ink); }
+.sheet.rules .rule-mini { padding-left: 22px; }
+/* 背の低い画面（スマホの横向きなど）でもタイトル画面が1画面に収まるように詰める */
+@media (max-height: 760px) { .start-box { gap: 10px; } .logo { padding: 16px 0 12px; } .logo h1 { font-size: clamp(30px, 7vh, 52px); } #screen-start .btn { padding: 9px 14px; } #screen-start .btn.big { padding: 11px 16px; } }
+@media (max-height: 560px) { .start-box { gap: 7px; } #screen-start .lead { display: none; } .logo { padding: 8px 0 6px; } .logo h1 { font-size: clamp(24px, 8vh, 38px); } .logo-dice { display: none; } #screen-start .btn { padding: 6px 12px; font-size: 15px; } #screen-start .btn.big { padding: 8px 14px; font-size: 17px; } }
+@media (max-height: 560px) and (orientation: landscape) { .start-box { display: grid; grid-template-columns: 1fr 1fr; width: min(760px, 100%); align-items: center; } .start-box .logo { grid-row: span 6; } }
 .result-box { padding: 22px 18px; }
 .result-box h1 { font-size: clamp(30px, 7vw, 48px); font-weight: 900; color: #fff; text-shadow: var(--outline), 6px 6px 0 var(--ink); }
 #screen-result .lead { text-align: center; }

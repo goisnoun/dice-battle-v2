@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -29,21 +29,13 @@
     <!-- 第16弾：水彩のにじみ×アメコミ。タイトルはバースト（ぎざぎざ）の上のロゴ、説明は吹き出し -->
     <div class="logo"><span class="logo-burst" aria-hidden="true"></span><h1><span class="logo-dice" aria-hidden="true">🎲</span>チンチロ<br>モンスター</h1></div>
     <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
-    <ul class="rule-mini panel-c">
-      <li>HPは2人とも <b>50</b>。出た目でダメージ（役なしは合計）</li>
-      <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
-      <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>30ダメージ＋相手1回休み</b></li>
-      <li>目あり：（ペア＋のこりの目）<b>×2</b></li>
-      <li>ヒフミ（1・2・3）は <b>6ダメージ</b>…でも自分が眠って <b>1回休み</b></li>
-      <li>直前のターンの合計を超えたら <b>出目越え＋3</b>／直前のターンと同じ目なら <b>天丼</b>（自分にダメージ）</li>
-    </ul>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
     <div id="mode-row" class="mode-row" hidden><span>モード</span><div id="mode-pick" class="seg"></div></div>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
     <button id="btn-zukan" class="btn">📖 モンスター図鑑</button>
+    <button id="btn-rules" class="btn">📜 ルール</button>
     <button id="btn-howto" class="btn">❓ 遊び方・撮影のコツ</button>
-    <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。スタートを押すと、どちらの人が青になるかをルーレットで決めます。</p>
   </div>
   <div id="unlock" class="unlock" hidden><div class="burst-wrap"><span class="burst-bg" aria-hidden="true"></span><span class="burst-txt">🍺 おとなモード<br>解放！</span></div></div>
 </section>
@@ -216,6 +208,24 @@
 </div>
 
 <!-- ===== 遊び方 ===== -->
+<!-- 第18弾：ルールはタイトル画面から別ページに（タイトル画面はスクロールさせない） -->
+<div id="dlg-rules" class="modal" hidden>
+  <div class="sheet scroll rules">
+    <h2>📜 ルール</h2>
+    <ul class="rule-mini">
+      <li>HPは2人とも <b>50</b>。出た目でダメージ（役なしは合計）</li>
+      <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
+      <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>30ダメージ＋相手1回休み</b></li>
+      <li>目あり：（ペア＋のこりの目）<b>×2</b></li>
+      <li>ヒフミ（1・2・3）は <b>6ダメージ</b>…でも自分が眠って <b>1回休み</b></li>
+      <li>直前のターンの合計を超えたら <b>出目越え＋3</b>／直前のターンと同じ目なら <b>天丼</b>（自分にダメージ）</li>
+    </ul>
+    <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。スタートを押すと、どちらの人が青になるかをルーレットで決めます。</p>
+    <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
+    <button id="rules-close" class="btn primary">閉じる</button>
+  </div>
+</div>
+
 <div id="dlg-howto" class="modal" hidden>
   <div class="sheet scroll howto">
     <!-- 第14弾：1枚絵2枚（あそびかた／やくいちらん）の切り替え。下の「撮影のコツ」「画面の見方」は共通で残す -->
@@ -248,8 +258,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=23"></script>
-<script src="vision.js?v=23"></script>
-<script src="app.js?v=23"></script>
+<script src="rules.js?v=24"></script>
+<script src="vision.js?v=24"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

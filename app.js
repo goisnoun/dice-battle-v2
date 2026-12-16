@@ -924,6 +924,8 @@
   const openHowto = () => { howtoTab('howto'); openModal('dlg-howto'); };
   $('btn-howto').onclick = openHowto;
   $('howto-close').onclick = () => closeModal('dlg-howto');
+  $('btn-rules').onclick = () => { openModal('dlg-rules'); $('dlg-rules').querySelector('.sheet').scrollTop = 0; };
+  $('rules-close').onclick = () => closeModal('dlg-rules');
   $('btn-ok').onclick = () => {
     if (performance.now() < lockUntil) return;
     if (confirmed) attack(confirmed.dice.map(d => d.value), 'camera');
