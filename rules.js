@@ -139,17 +139,22 @@
   // イラストの場所（無ければ画面側でプレースホルダを出す。画像を置けば自動で差し替わる）
   const ART_DIR = 'assets/monsters/';
   // 絵のセット（フォルダ・ファイル名・見せ方）。モードの絵を差し替えるときは、ここに足して MODE_SPEC の art を変えるだけ
-  //  style：sticker＝背景つきの四角いシール絵を角丸カードで／cutout＝透明の切り抜き絵を枠と背景の上に／''＝そのまま
+  //  style：sticker＝背景つきの四角いシール絵を角丸カードで／cutout＝透明の切り抜き絵を枠と背景の上に／panel＝背景つきの正方形のコマ絵を
+  //  黒枠のコマとして正方形のまま中央に（切り抜き・引き伸ばしなし）／''＝そのまま
   const ART_SETS = {
     // 第15弾：ジュニア画像（512×512 WebP・透明。ファイル名は届いたまま。番号は MONSTERS の no）
     // ver：絵を差し替えたら1つ増やす（パスに ?v= が付き、端末に古い絵が残らない）。v2＝03 サンサンバード差し替え（2026-12-14）
     junior: { dir: ART_DIR + 'junior/', style: 'cutout', ver: 2,
       file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp` },
     kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
-    adult: { dir: ART_DIR, style: '', file: m => `${m.id}_adult.png` }           // おとな版（まだ無い → 名前の仮表示）
+    // おとな版：512×512 WebP・背景つきのコマ絵（透過なし）。ファイル名は届いたまま。番号は MONSTERS の no
+    adult: { dir: ART_DIR + 'adult/', style: 'panel', ver: 1,
+      file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.webp` }
   };
   const JUNIOR_NAMES = ['gochigod', 'nyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimander', 'nanpanda', 'dajarex', 'mitsumetiger',
     'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
+  const ADULT_NAMES = ['gochigod', 'niyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimanda', 'nanpanda', 'dajarex', 'mitsumetiger',
+    'yoishoman', 'gomasurine', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 7（jimander）。12 は ID と同じ gomasurine
   const artSet = m => ART_SETS[MODE_SPEC[mode(m)].art];
   const artPath = (mon, m) => { const a = artSet(m); return a.dir + a.file(mon) + (a.ver ? '?v=' + a.ver : ''); }; // mon は MONSTERS の1体
   const artStyle = m => artSet(m).style;

@@ -426,7 +426,7 @@
     const src = known ? R.artPath(m, md) : '';
     box.dataset.src = src;
     box.classList.toggle('unknown', !known);
-    box.classList.remove('has-img', 'sticker', 'cutout');
+    box.classList.remove('has-img', 'sticker', 'cutout', 'panel');
     box.innerHTML = '<div class="sil"></div><span class="art-name"></span>';
     box.querySelector('.art-name').textContent = known ? m.name : '？？？';
     if (!known || artMissing.has(src)) return;

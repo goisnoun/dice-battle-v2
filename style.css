@@ -401,3 +401,12 @@ body.mode-adult { --paper: #eadcc0; --card: #f7efdd; --ink: #2b2118; --sub: #6b5
 body.mode-adult .btn, body.mode-adult .bubble, body.mode-adult .banner-btn { border-radius: 8px 14px 10px 16px; }
 body.mode-adult .seg button.on { background: #a0522d; }
 body.mode-adult .art:not(.has-img) { border-style: dotted; border-radius: 18px 10px 20px 12px; }
+
+/* ===== おとな版イラスト（背景つきの正方形のコマ絵・透過なし）：正方形のまま中央に contain。切り抜き・引き伸ばしなし =====
+   黒枠のコマとずらし黒影で。召喚演出でも図鑑でも同じコマのまま（足元の落ち影は切り抜き絵だけ） */
+.art.has-img.panel { justify-content: center; padding: 0; border: 3px solid var(--ink); border-radius: 6px; background: #fff; overflow: hidden; box-shadow: var(--sh) var(--sh) 0 var(--ink); }
+.art.panel img { object-fit: contain; object-position: center; }
+.art.panel .foot { display: none; }
+.show .art.has-img.panel { border-width: 4px; box-shadow: 9px 9px 0 var(--ink); transform: rotate(-1.5deg); }
+/* 図鑑の詳細：おとなのコマ絵は描き文字があるので少し大きく（正方形のまま） */
+.art.big.has-img.panel { width: min(320px, 72vw, 42vh); height: min(320px, 72vw, 42vh); }
