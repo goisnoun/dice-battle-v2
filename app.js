@@ -1003,6 +1003,19 @@
     if (!track || track.readyState === 'ended') { stopCamera(); startCamera(); }
   });
 
+  /* ---------- 背景（第21弾）：左＝青と稲妻、右＝赤〜橙と炎、中央の光と集中線、外側のドット。形と色は style.css の .vs ----------
+     稲妻は clip-path のぎざぎざ（外側の span に光の drop-shadow）、炎は先のとがった楕円グラデーションを右のふちに並べたもの */
+  function paintVS() {
+    const bolts = ['b1', 'b2', 'b3', 'b4'].map(b => `<span class="vs-bolt ${b}"><i></i></span>`).join('');
+    const fire = [[-4, -6, 40, 30, 0], [24, 4, 30, 22, 1], [8, 16, 36, 28, 2], [-6, 30, 44, 32, 1], [30, 40, 26, 20, 0], [10, 50, 38, 28, 2], [-4, 64, 42, 30, 0], [26, 74, 30, 22, 1], [6, 82, 40, 26, 2]]
+      .map(([x, y, w, h, d]) => `<i style="--x:${x}%;--y:${y}%;--w:${w}%;--h:${h}%;--fd:${d * .27}s"></i>`).join('');
+    document.querySelectorAll('.vs').forEach(el => {
+      if (el.childElementCount) return;
+      el.innerHTML = `<i class="vs-split"></i><i class="vs-lines"></i><i class="vs-dots"></i>${bolts}<span class="vs-fire">${fire}</span>`;
+    });
+  }
+  paintVS();
+
   // 初期状態：スタート画面だけ。演出やダイアログは hidden から始める
   show('screen-start');
 })();

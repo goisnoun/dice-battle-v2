@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -22,6 +22,8 @@
 </script>
 </head>
 <body>
+<!-- 第21弾：背景（左＝ブルーの青と稲妻／右＝レッドの赤〜橙と炎／中央の光と集中線）。CSS のグラデーションだけ。中身は app.js の paintVS が作る -->
+<div class="vs vs-page" aria-hidden="true"></div>
 
 <!-- ===== スタート画面 ===== -->
 <section id="screen-start" class="screen">
@@ -95,7 +97,7 @@
   <!-- 攻撃演出（2段）：第1段 モンスター出現（名前・イラスト・役名・説明文）→ 第2段 ダメージ発表（目3つ・合計ダメージ・HPバー）。タップでスキップ
        ピンゾロ・ゾロ目・シゴロ（必殺技）は第1段をカットイン（帯）で出す。ションベンは第1段の前に「ションベン！」のカットイン（第0段） -->
   <div id="show" class="show" hidden>
-    <div class="show-fx" aria-hidden="true"><div class="fx-bleed"></div><div class="fx-lines"></div></div>
+    <div class="show-fx vs" aria-hidden="true"></div>
     <!-- 第19弾：カットイン（ピンゾロ／ゾロ目／シゴロ）。暗転→斜めの帯で顔アップ→全体＋黒帯→炎・光・火の粉。絵は召喚するモンスターの絵だけ -->
     <div id="show-ci" class="show-ci" hidden aria-hidden="true">
       <div class="ci-full"><div class="ci-glow"></div><img alt=""></div>
@@ -132,6 +134,7 @@
 
   <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
   <div id="banner" class="banner" hidden>
+    <div class="vs" aria-hidden="true"></div>
     <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
     <div class="banner-who" id="banner-who"></div>
     <div class="banner-msg" id="banner-msg"></div>
@@ -143,6 +146,7 @@
 
   <!-- 1回休み（ヒフミで眠った／ションベン）：休む人のバナーは出さず、これを挟んで同じ人のターン開始バナーへ -->
   <div id="skipnote" class="skipnote" hidden>
+    <div class="vs" aria-hidden="true"></div>
     <div id="skipnote-icon" class="skipnote-icon"></div>
     <div id="skipnote-msg" class="skipnote-msg"></div>
     <button id="skipnote-next" class="btn big banner-btn"></button>
@@ -150,7 +154,7 @@
 
   <!-- 先攻決めルーレット（第16弾：スタート後に全画面で。2秒以内・タップでスキップ）。お題が当たった人がブルーファースト（先攻） -->
   <div id="roulette" class="roulette" hidden>
-    <div class="show-fx" aria-hidden="true"><div class="fx-bleed"></div><div class="fx-lines"></div></div>
+    <div class="show-fx vs" aria-hidden="true"></div>
     <div class="rl-head bubble">🎯 先攻決めルーレット</div>
     <div class="rl-reel"><b id="rl-text" class="rl-text"></b></div>
     <div id="rl-result" class="rl-result burst-wrap" hidden><span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"><small>この人が</small><br><span class="c-blue-ink">🔵 ブルーファースト</span><br><small>（先攻）！</small></span></div>
@@ -266,8 +270,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=26"></script>
-<script src="vision.js?v=26"></script>
-<script src="app.js?v=26"></script>
+<script src="rules.js?v=27"></script>
+<script src="vision.js?v=27"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
