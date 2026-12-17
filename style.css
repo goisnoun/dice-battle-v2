@@ -286,7 +286,7 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .show.y-pinzoro .show-name { -webkit-text-fill-color: var(--yel); }
 .show.y-hifumi .show-fx { --c: rgba(99, 102, 241, .14); --ce: rgba(79, 70, 229, .26); --lines: rgba(23, 22, 29, .22); }
 
-/* ---------- 第19弾：カットイン（ピンゾロ／ゾロ目／シゴロ。約1.5秒、タップでスキップ） ----------
+/* ---------- 第19弾：カットイン（第20弾ですべての役に。ピンゾロ／ゾロ目／シゴロは約1.5秒、ほかの役は約0.8秒。タップでスキップ） ----------
    0〜.15秒 暗転 → .1〜.33秒 斜めの帯が開く（顔アップが横に流れる） → .75〜.97秒 帯が全画面に開いて全体＋上下の黒帯 → 炎・光・火の粉
    色：先攻（.p0）は青、後攻（.p1）は赤。文字は乗せない（素材は絵1枚とCSSのグラデーションだけ） */
 .show-ci { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #07070c; pointer-events: none;
@@ -356,6 +356,18 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
   background: radial-gradient(circle, #fff 0, var(--ci-a) 40%, transparent 70%); box-shadow: 0 0 8px var(--ci-a); }
 .show-ci.play .spark { animation: ci-spark .75s var(--d) ease-out both; }
 @keyframes ci-spark { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -34vh); } }
+/* ふつうの役（第20弾）：同じ流れを約0.8秒に縮めたもの（上の時間 × 0.533。炎・火の粉の時間は app.js で縮める） */
+.show-ci.short.play { animation: ci-dark 0.08s ease-out both; }
+.show-ci.short.play .ci-face { animation: ci-band 0.517s ease-out both; }
+.show-ci.short.play .ci-face img { animation: ci-pan 0.506s linear both; }
+.show-ci.short.play .ci-full { animation: ci-open 0.117s 0.4s ease-out both; }
+.show-ci.short.play .ci-full img { animation: ci-push 0.4s 0.4s ease-out both; }
+.show-ci.short.play .ci-glow { animation: ci-spin 0.8s linear both; }
+.show-ci.short.play .ci-bar.top { animation: ci-bar-t 0.107s 0.416s ease-out both; }
+.show-ci.short.play .ci-bar.bot { animation: ci-bar-b 0.107s 0.416s ease-out both; }
+.show-ci.short.play .ci-flash { animation: ci-flash 0.149s 0.384s ease-out both; }
+.show-ci.short.play .ci-fire::before { animation: ci-rise 0.4s 0.4s ease-out both, ci-flicker 0.064s 0.4s steps(2) 6 alternate; }
+.show-ci.short.play .spark { animation: ci-spark .4s var(--d) ease-out both; }
 @media (prefers-reduced-motion: reduce) { .show-ci.play .ci-face img, .show-ci.play .ci-glow, .show-ci.play .flame, .show-ci.play .spark { animation: none; } }
 /* 第2段：ダメージ発表 */
 .show-who { font-size: clamp(16px, 4vw, 24px); font-weight: 900; }

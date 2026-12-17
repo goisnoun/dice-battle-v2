@@ -146,13 +146,17 @@
     // ver：絵を差し替えたら1つ増やす（パスに ?v= が付き、端末に古い絵が残らない）。v2＝03 サンサンバード差し替え（2026-12-14）
     junior: { dir: ART_DIR + 'junior/', style: 'cutout', ver: 2,
       file: m => `junior_${String(m.no).padStart(2, '0')}_${JUNIOR_NAMES[m.no - 1]}.webp`,
-      // 第19弾：カットインで顔をアップにする位置（番号: [顔の中心x, 中心y, 顔の幅]。どれも絵の幅を1とした割合）。カットインが出る No.1〜7 だけ
-      face: { 1: [.50, .33, .27], 2: [.50, .55, .42], 3: [.49, .47, .18], 4: [.50, .53, .55], 5: [.54, .47, .30], 6: [.51, .47, .45], 7: [.43, .34, .31] } },
+      // 第19弾：カットインで顔をアップにする位置（番号: [顔の中心x, 中心y, 顔の幅]。どれも絵の幅を1とした割合）。第20弾で全19体
+      face: { 1: [.50, .33, .27], 2: [.50, .55, .42], 3: [.49, .47, .18], 4: [.50, .53, .55], 5: [.54, .47, .30], 6: [.51, .47, .45], 7: [.43, .34, .31],
+        8: [.55, .35, .30], 9: [.46, .33, .25], 10: [.38, .39, .30], 11: [.50, .41, .17], 12: [.44, .31, .38], 13: [.47, .41, .40],
+        14: [.36, .52, .36], 15: [.48, .30, .32], 16: [.50, .36, .22], 17: [.50, .50, .55], 18: [.44, .52, .30], 19: [.51, .42, .50] } },
     kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
     // おとな版：512×512 WebP・背景つきのコマ絵（透過なし）。ファイル名は届いたまま。番号は MONSTERS の no
     adult: { dir: ART_DIR + 'adult/', style: 'panel', ver: 1,
       file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.webp`,
-      face: { 1: [.68, .33, .20], 2: [.27, .52, .12], 3: [.49, .40, .14], 4: [.67, .50, .22], 5: [.63, .38, .20], 6: [.64, .40, .20], 7: [.61, .38, .16] } }
+      face: { 1: [.68, .33, .20], 2: [.27, .52, .12], 3: [.49, .40, .14], 4: [.67, .50, .22], 5: [.63, .38, .20], 6: [.64, .40, .20], 7: [.61, .38, .16],
+        8: [.62, .36, .22], 9: [.66, .30, .20], 10: [.65, .36, .25], 11: [.68, .53, .16], 12: [.36, .37, .18], 13: [.55, .30, .20],
+        14: [.62, .62, .15], 15: [.69, .32, .18], 16: [.69, .46, .15], 17: [.68, .40, .25], 18: [.62, .38, .20], 19: [.55, .45, .22] } }
   };
   const JUNIOR_NAMES = ['gochigod', 'nyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimander', 'nanpanda', 'dajarex', 'mitsumetiger',
     'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
@@ -174,12 +178,15 @@
   const bannerText = p => `${PLAYERS[p].short}よ！お椀のなかにサイコロ３つ入れて${SUMMON_WORD}召喚せよ！`;
   const readText = dice => `${dice.join('と')}を読み取った！`; // 確認：目だけ（役名・ダメージは攻撃演出まで出さない）
 
+  // カットインの長さ（第20弾：すべての役で出す。ピンゾロ／ゾロ目／シゴロは長く、ほかは短く）
+  const CUTIN_MS = { big: 1500, normal: 800 };
   // 演出の強さ：数字の大きさ（倍率が高いほど大きい。ゾロ目・ピンゾロは特大）、画面シェイク（ダメージに応じて小〜大）、カットインを出すか
   function effect(r, dealt) {
     const id = r.yaku.id;
     const size = r.instant || id === 'zorome' ? 'xl' : id === 'shigoro' ? 'l' : id === 'hifumi' ? 's' : 'm';
     const shake = r.instant || dealt >= 25 ? 'l' : dealt >= 12 ? 'm' : 's';
-    return { size, shake, cutin: r.instant || id === 'zorome' || id === 'shigoro' };
+    const cutin = r.instant || id === 'zorome' || id === 'shigoro'; // 大きい役（長いカットイン）
+    return { size, shake, cutin, ciMs: cutin ? CUTIN_MS.big : CUTIN_MS.normal };
   }
   // 召喚の文言（役ごと）。{name} にモンスター名が入る
   const SUMMON_TEXT = {
@@ -274,5 +281,5 @@
     return null;
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, CUTIN_MS, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

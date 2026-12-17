@@ -292,11 +292,11 @@
     const show = $('show'), s1 = $('show-1'), s2 = $('show-2');
     show.className = 'show p' + t + ' y-' + res.yaku.id + (fx.cutin ? ' cut' : '') + (shonben ? ' shonben' : '');
     $('show-0').hidden = true; $('show-ci').hidden = true;
-    const ciSrc = R.artPath(sm.monster, mode), useCi = fx.cutin && !shonben && !artMissing.has(ciSrc);
+    const ciSrc = R.artPath(sm.monster, mode), useCi = !shonben && !artMissing.has(ciSrc); // 第20弾：すべての役（ションベンは専用の演出のまま）
     runShow((useCi ? [
-      { ms: CI_MS, enter() { // 第0段（ピンゾロ・ゾロ目・シゴロだけ）：カットイン。タップで飛ばせる（runShow）
+      { ms: fx.ciMs, enter() { // 第0段：カットイン（ピンゾロ・ゾロ目・シゴロは約1.5秒、ほかは約0.8秒）。タップで飛ばせる（runShow）
         s1.hidden = true; s2.hidden = true;
-        cutin(sm.monster, ciSrc);
+        cutin(sm.monster, ciSrc, !fx.cutin);
       } }
     ] : []).concat(shonben ? [
       { ms: 1300, enter() { // 第0段（ションベンだけ）：「ションベン！」のカットイン
@@ -397,11 +397,11 @@
   function endShow() { if (showRun) showRun.stop(); $('show').hidden = true; $('show-ci').hidden = true; $('show-next').hidden = true; $('show').classList.remove('waiting'); finishHp(); }
   /* ---------- カットイン（第19弾）：暗転→斜めの帯が開いて顔アップが横に流れる→帯が全画面に開いて全体＋黒帯→炎・光・火の粉 ---------- */
   // 動きは style.css（.show-ci の各アニメーション。合わせて約1.5秒）。ここでは顔の位置に合わせて絵を置くだけ。色は .show.p0（青）／.p1（赤）
-  const CI_MS = 1500;
-  function cutin(mon, src) {
+  function cutin(mon, src, short) {
     const ci = $('show-ci'), f = R.artFace(mon, mode), panel = R.artStyle(mode) === 'panel';
     ci.hidden = false;
     ci.classList.toggle('panel', panel);
+    ci.classList.toggle('short', !!short); // ふつうの役は同じ流れを約0.8秒に縮める（style.css の .short）
     const W = ci.clientWidth || innerWidth, H = ci.clientHeight || innerHeight;
     // 顔アップ：帯（画面の高さの約3割）に顔がおさまる大きさ。背景つきのコマ絵は、横に流しても帯からはみ出さないように大きめに
     const faceW = Math.min(W * .6, H * .46);
@@ -414,17 +414,18 @@
     full.src = src;
     full.style.transformOrigin = `${f.x * 100}% ${f.y * 100}%`; // 全体はゆっくり顔に寄る
     const fire = ci.querySelector('.ci-fire');
-    if (!fire.childElementCount) { // 炎のもや6つ・火の粉24個（CSSのグラデーションだけ。位置と速さはばらばらに）
+    { // 炎のもや6つ・火の粉24個（CSSのグラデーションだけ。位置と速さはばらばらに）。時間は短いカットインでは k 倍に縮める
+      const k = short ? R.CUTIN_MS.normal / R.CUTIN_MS.big : 1, t = x => (x * k).toFixed(3);
       let h = '';
-      for (let i = 0; i < 6; i++) h += `<i class="flame" style="--y:${[6, 16, 64, 74, 82, 90][i]}%;--d:${.55 + i * .08}s;--t:${.7 + (i % 3) * .12}s;--s:${.8 + (i % 2) * .5}"></i>`;
-      for (let i = 0; i < 24; i++) h += `<b class="spark" style="--x:${(i * 37) % 100}%;--y:${55 + (i * 23) % 45}%;--d:${.7 + (i % 6) * .08}s;--dx:${((i * 29) % 21) - 10}vw;--z:${4 + (i % 4) * 2}px"></b>`;
+      for (let i = 0; i < 6; i++) h += `<i class="flame" style="--y:${[6, 16, 64, 74, 82, 90][i]}%;--d:${t(.55 + i * .08)}s;--t:${t(.7 + (i % 3) * .12)}s;--s:${.8 + (i % 2) * .5}"></i>`;
+      for (let i = 0; i < 24; i++) h += `<b class="spark" style="--x:${(i * 37) % 100}%;--y:${55 + (i * 23) % 45}%;--d:${t(.7 + (i % 6) * .08)}s;--dx:${((i * 29) % 21) - 10}vw;--z:${4 + (i % 4) * 2}px"></b>`;
       fire.innerHTML = h;
     }
     replay(ci);
   }
-  // 大きい役のモンスター（No.1〜7）の絵を先に読んでおく（カットインの最初に絵が間に合うように）
+  // カットインの絵（全19体・今のモード）を先に読んでおく（カットインの最初に絵が間に合うように）
   function preloadCutin() {
-    R.MONSTERS.filter(m => m.no <= 7).forEach(m => { const src = R.artPath(m, mode), im = new Image(); im.onerror = () => artMissing.add(src); im.src = src; });
+    R.MONSTERS.forEach(m => { const src = R.artPath(m, mode), im = new Image(); im.onerror = () => artMissing.add(src); im.src = src; });
   }
   const replay = el => { el.classList.remove('play'); void el.offsetWidth; el.classList.add('play'); }; // CSSアニメーションをもう一度
   function shake(level) { // 画面シェイク（1回の攻撃で1回だけ）
