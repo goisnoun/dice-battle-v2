@@ -261,4 +261,8 @@ eq('数えるのは既定で3個', DiceVision.VISION.DICE, 3);
   eq("目が変わったら最初から", [w.push(RD([die(2, 100, 100), die(5, 300, 100)]), 1500), w.push(RD([die(2, 100, 100), die(5, 300, 100)]), 3000)], [null, { dice: [2, 5] }]);
   eq("ションベンの確定は通常（0.5秒）より長い1.5秒", [DiceVision.SHONBEN.HOLD, DiceVision.PROMOTE.HOLD], [1500, 500]);
 }
+{ // 第26弾：HP100・2本先取
+  eq('HPは100・2本先取', [DiceRules.MAX_HP, DiceRules.WINS_TO_WIN], [100, 2]);
+  eq('6のゾロ目1回（54ダメージ）ではHP100は残る', DiceRules.applyDamage(100, DiceRules.calcDamage([6, 6, 6])).ko, false);
+}
 print(`単体テスト ${n - fail}/${n} 合格`);

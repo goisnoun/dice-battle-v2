@@ -11,7 +11,8 @@
  */
 (function (root) {
   'use strict';
-  const MAX_HP = 50;
+  const MAX_HP = 100;      // 第26弾：50 → 100（6のゾロ目1回で終わらないように）
+  const WINS_TO_WIN = 2;   // 第26弾：2本先取（先に相手のHPを2回なくした人の勝ち）
   const DICE = 3;
   const TITLE = 'チンチロモンスター'; // 公式タイトル（略称は公式表記に使わない）
 
@@ -281,5 +282,5 @@
     return null;
   }
 
-  root.DiceRules = { MAX_HP, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, CUTIN_MS, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, WINS_TO_WIN, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, CUTIN_MS, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

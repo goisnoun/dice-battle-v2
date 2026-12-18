@@ -4,7 +4,7 @@
  */
 (function () {
   'use strict';
-  const R = window.DiceRules, { MAX_HP, DICE, PLAYERS, calcDamage, applyDamage, formula, summon, MODE_LABEL } = R;
+  const R = window.DiceRules, { MAX_HP, WINS_TO_WIN, DICE, PLAYERS, calcDamage, applyDamage, formula, summon, MODE_LABEL } = R;
   const { VISION, analyze, coverCrop, Vote, Stabilizer, ShonbenWatch } = window.DiceVision;
 
   const INTERVAL = 300;          // 判定の間隔(ms)
@@ -28,7 +28,7 @@
   }
 
   /* ---------- 状態 ---------- */
-  const game = { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false };
+  const game = { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, wins: [0, 0], round: 1 };
   const disp = [MAX_HP, MAX_HP]; // 画面に出しているHP（攻撃演出の第2段で、game.hp に向かって減っていく）
   let held = null;            // 目の数チップで決めている途中の読み取り（そのときの読み取りを止めて、「？」に数を入れていく）
   let stable = null;          // 多数決で確定した読み取り
@@ -64,16 +64,21 @@
   function show(id) {
     if (id !== 'screen-battle') turnBg(-1);
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-    endShow(); endRoulette(); $('banner').hidden = true; $('skipnote').hidden = true;
+    endShow(); endRoulette(); $('banner').hidden = true; $('skipnote').hidden = true; $('roundnote').hidden = true;
     if (id === 'screen-start') renderStart();
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
   const openModal = id => { $(id).hidden = false; };
   const closeModal = id => { $(id).hidden = true; };
 
-  function newGame() {
-    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: 0, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false, skip: [null, null], shonben: 0, skips: 0 });
+  // 1ラウンド分をまっさらに（HP・前の目・モンスター・休み）。2本先取の勝ち数（wins）とラウンド数はそのまま
+  function resetRound(first) {
+    Object.assign(game, { hp: [MAX_HP, MAX_HP], last: [null, null], mon: [null, null], turn: first, turns: 0, busy: false, over: false, instant: false, atodashi: 0, bousou: 0, lastAtodashi: false, lastBousou: false, skip: [null, null], shonben: 0, skips: 0 });
     disp[0] = disp[1] = MAX_HP;
+  }
+  function newGame() {
+    game.wins = [0, 0]; game.round = 1;
+    resetRound(0);
     show('screen-battle');
     stopReading('banner');
     renderStatus(); renderRead();
@@ -97,6 +102,7 @@
     const t = game.turn, foe = 1 - t, b = $('banner');
     b.className = 'banner' + (t === 1 ? ' foe' : '');
     $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}のターン`;
+    $('banner-round').textContent = `ラウンド${game.round}　${PLAYERS[0].short} ${game.wins[0]} − ${game.wins[1]} ${PLAYERS[1].short}`;
     b.style.setProperty('--status-h', Math.round(document.querySelector('#screen-battle .status').getBoundingClientRect().bottom) + 'px');
     b.hidden = false;
     turnBg(t);
@@ -132,6 +138,7 @@
       const f = $('f-' + i), hp = disp[i], pct = Math.max(0, hp) / MAX_HP * 100;
       f.classList.toggle('active', i === game.turn && !game.over);
       f.querySelector('.hp').textContent = Math.max(0, hp);
+      f.querySelector('.f-wins').textContent = '★'.repeat(game.wins ? game.wins[i] : 0) + '☆'.repeat(WINS_TO_WIN - (game.wins ? game.wins[i] : 0)); // 2本先取の勝ち数
       const fill = f.querySelector('.hpfill');
       fill.style.width = pct + '%';
       paintHp(fill, i, pct);
@@ -325,7 +332,7 @@
         const dmg = $('show-dmg');
         dmg.className = 'show-dmg burst-wrap size-' + fx.size; // ダメージはバースト（ぎざぎざの吹き出し）の上に
         dmg.innerHTML = '<span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"></span>';
-        dmg.lastChild.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<small>ダメージ</small>`;
+        dmg.lastChild.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<br><small>ダメージ</small>`;
         const extra = $('show-extra'); // 出目越え／天丼のお知らせ
         extra.hidden = !(res.atodashi || res.bousou);
         extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
@@ -509,20 +516,45 @@
     return f;
   }
 
+  // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（負けた人が先攻）
   function finish(winner) {
     game.over = true;
     stopReading('over');
     const instant = !!game.instant;
-    // atodashi_bonus / bousou：決着の攻撃が出目越えつきだったか／天丼（自滅）だったか（パラメータ名は旧名のまま）。*_count は対戦全体の回数
-    track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant,
+    game.wins[winner]++;
+    const matchOver = game.wins[winner] >= WINS_TO_WIN;
+    // atodashi_bonus / bousou：決着の攻撃が出目越えつきだったか／天丼（自滅）だったか（パラメータ名は旧名のまま）。*_count はそのラウンドの回数
+    track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant, round: game.round, match_over: matchOver, wins_blue: game.wins[0], wins_red: game.wins[1],
       atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, shonben_count: game.shonben, skip_count: game.skips, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
+    const how = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
+      (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}で天丼、自滅…！　` : '');
+    const score = `${PLAYERS[0].short} ${game.wins[0]} − ${game.wins[1]} ${PLAYERS[1].short}`;
+    renderStatus();
+    if (!matchOver) {
+      const rn = $('roundnote');
+      rn.className = 'skipnote roundnote ' + (winner === 0 ? 'win-blue' : 'win-red');
+      $('round-title').innerHTML = `<span class="round-no">ラウンド${game.round}</span>${ICON[winner]} ${NAMES[winner]}の勝ち！`;
+      $('round-msg').innerHTML = (how ? `<small>${how}</small><br>` : '') + score;
+      $('round-next').textContent = `▶ ラウンド${game.round + 1}へ（${ICON[1 - winner]} ${PLAYERS[1 - winner].short}が先攻）`;
+      rn.dataset.loser = 1 - winner;
+      rn.hidden = false;
+      setTimeout(() => { if (!rn.hidden) $('round-next').focus(); }, 0);
+      return;
+    }
     $('screen-result').className = 'screen win-' + GA_P[winner];
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
-    $('result-text').textContent = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
-      (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}で天丼、自滅…！　` : '') +
-      `${game.turns}ターンで決着　（${PLAYERS[0].short} HP ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} HP ${Math.max(0, game.hp[1])}）`;
+    $('result-text').innerHTML = (how ? `${how}<br>` : '') + `2本先取　<b>${score}</b>`;
     show('screen-result');
   }
+  $('round-next').onclick = () => {
+    const rn = $('roundnote');
+    if (rn.hidden) return;
+    rn.hidden = true;
+    game.round++;
+    resetRound(+rn.dataset.loser);
+    renderStatus(); renderRead();
+    showBanner();
+  };
 
   /* ---------- 手で入力（カメラが使えないときだけ） ---------- */
   const fix = [null, null, null];
@@ -834,13 +866,13 @@
   /* ---------- 先攻・後攻決めルーレット（第16弾：スタート後に全画面で。お題を出すだけ。先攻はいつもブルーファースト） ---------- */
   // お題がくるくる回って（1.1秒）止まり、結果をバーストで出して（0.7秒）バトルへ。合わせて2秒以内（1.8秒）。
   // タップでスキップ：回っている間なら結果へ、結果が出ていればすぐバトルへ。お題は表の中から等しい確率（R.pickRoulette）
-  const RL_SPIN = 1100, RL_HOLD = 700;
+  const RL_SPIN = 1100;
   let rlTopic = null, rl = null;
   function runRoulette(done) {
     endRoulette();
     const final = R.pickRoulette(Math.random(), rlTopic), box = $('roulette'), el = $('rl-text');
     const me = rl = { done, final, timer: 0, stage: 'spin', skipped: false };
-    box.hidden = false; box.classList.remove('stopped'); $('rl-result').hidden = true;
+    box.hidden = false; box.classList.remove('stopped'); $('rl-result').hidden = true; $('rl-skip').textContent = 'タップでスキップ ▶';
     const t0 = performance.now();
     const tick = () => { // だんだん遅くなるシャッフル表示
       if (rl !== me) return;
@@ -859,7 +891,8 @@
     $('roulette').classList.add('stopped');
     $('rl-result').hidden = false; replay($('rl-result'));
     track('roulette_shown', { topic: me.final, skipped: me.skipped });
-    me.timer = setTimeout(() => rlEnd(me), RL_HOLD);
+    me.shownAt = performance.now(); // 第26弾：結果は自動で進めず、タップで次へ（出た瞬間に消えてわかりにくかった）
+    $('rl-skip').textContent = 'タップで次へ ▶';
   }
   function rlEnd(me) {
     if (rl !== me) return;
@@ -870,7 +903,7 @@
   function endRoulette() { if (rl) { clearTimeout(rl.timer); rl = null; } $('roulette').hidden = true; }
   $('roulette').onclick = () => {
     if (!rl) return;
-    if (rl.stage === 'spin') { rl.skipped = true; rlStop(rl); } else rlEnd(rl);
+    if (rl.stage === 'spin') { rl.skipped = true; rlStop(rl); } else if (performance.now() - rl.shownAt > 600) rlEnd(rl); // 結果が出た直後の連打では進まない
   };
 
   /* ---------- おとなモードの解放：タイトル画面で スワイプ 上上下下左右左右 → タップ タップ ---------- */

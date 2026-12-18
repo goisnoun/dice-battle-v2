@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -29,7 +29,7 @@
 <section id="screen-start" class="screen">
   <div class="start-box">
     <!-- 第22弾：ロゴは画像（assets/ui/logo.png）。説明は吹き出し -->
-    <div class="logo"><h1><img src="assets/ui/logo.png?v=31" alt="チンチロモンスター" width="600" height="565"></h1></div>
+    <div class="logo"><h1><img src="assets/ui/logo.png?v=32" alt="チンチロモンスター" width="600" height="565"></h1></div>
     <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
@@ -46,16 +46,16 @@
 <section id="screen-battle" class="screen" hidden>
   <header class="status">
     <div class="fighter" id="f-0">
-      <div class="f-name">🔵 ブルーファースト</div>
+      <div class="f-name">🔵 ブルーファースト <span class="f-wins" aria-label="勝ち数"></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-row"><span class="hp">100</span><span class="last">前の目 <b>－</b></span></div>
       <div class="f-mon"></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
-      <div class="f-name">🔴 レッドセカンド</div>
+      <div class="f-name">🔴 レッドセカンド <span class="f-wins" aria-label="勝ち数"></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">50</span><span class="last">前の目 <b>－</b></span></div>
+      <div class="f-row"><span class="hp">100</span><span class="last">前の目 <b>－</b></span></div>
       <div class="f-mon"></div>
       <div class="pop" hidden></div>
     </div>
@@ -138,6 +138,7 @@
     <!-- 第25弾：上にカメラ画面と同じステータス（HP・前の目・モンスター）を出したまま、どの目を出すか考えられるように。文字は名前・吹き出し・ボタンだけ -->
     <div class="vs" aria-hidden="true"></div>
     <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
+    <div class="banner-round" id="banner-round"></div>
     <div class="banner-who" id="banner-who"></div>
     <p class="banner-msg bubble" id="banner-msg">サイコロを振って出た目を撮影して<br>チロモンを召喚せよ！</p>
     <button id="btn-rolled" class="btn big banner-btn">🎲 振ったらタップ</button>
@@ -151,19 +152,28 @@
     <button id="skipnote-next" class="btn big banner-btn"></button>
   </div>
 
+  <!-- 第26弾：ラウンドの決着（2本先取の途中）。カメラは止めずに、次のラウンドへ -->
+  <div id="roundnote" class="skipnote roundnote" hidden>
+    <div class="vs" aria-hidden="true"></div>
+    <div id="round-title" class="round-title"></div>
+    <div id="round-msg" class="skipnote-msg"></div>
+    <button id="round-next" class="btn big banner-btn"></button>
+  </div>
+
   <!-- 先攻決めルーレット（第16弾：スタート後に全画面で。2秒以内・タップでスキップ）。お題が当たった人がブルーファースト（先攻） -->
   <div id="roulette" class="roulette" hidden>
     <div class="show-fx vs" aria-hidden="true"></div>
     <div class="rl-head bubble">🎯 先攻決めルーレット</div>
     <div class="rl-reel"><b id="rl-text" class="rl-text"></b></div>
     <div id="rl-result" class="rl-result burst-wrap" hidden><span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"><small>この人が</small><br><span class="c-blue-ink">🔵 ブルーファースト</span><br><small>（先攻）！</small></span></div>
-    <div class="show-skip">タップでスキップ ▶</div>
+    <div id="rl-skip" class="show-skip">タップでスキップ ▶</div>
   </div>
 </section>
 
 <!-- ===== 勝敗画面 ===== -->
 <section id="screen-result" class="screen" hidden>
   <div class="start-box panel-c result-box">
+    <div class="win-big" aria-hidden="true">WIN!</div>
     <h1 id="result-title">勝利！</h1>
     <p id="result-text" class="lead"></p>
     <button id="btn-again" class="btn big primary">🔁 もう一度</button>
@@ -224,8 +234,9 @@
   <div class="sheet scroll rules">
     <h2>📜 ルール</h2>
     <ul class="rule-mini">
-      <li>HPは2人とも <b>50</b>。出た目でダメージ（役なしは合計）</li>
-      <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（即勝利！）</li>
+      <li>HPは2人とも <b>100</b>。出た目でダメージ（役なしは合計）</li>
+      <li>相手のHPを先になくした方がそのラウンドの勝ち。<b>2本先取</b>で WIN！（次のラウンドは負けた人が先攻）</li>
+      <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（そのラウンドは即勝利！）</li>
       <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>30ダメージ＋相手1回休み</b></li>
       <li>目あり：（ペア＋のこりの目）<b>×2</b></li>
       <li>ヒフミ（1・2・3）は <b>6ダメージ</b>…でも自分が眠って <b>1回休み</b></li>
@@ -269,8 +280,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=31"></script>
-<script src="vision.js?v=31"></script>
-<script src="app.js?v=31"></script>
+<script src="rules.js?v=32"></script>
+<script src="vision.js?v=32"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
