@@ -114,6 +114,12 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .chip.chip-left { right: auto; left: 8px; background: rgba(20,110,170,.85); }
 
 .panel { padding: 8px 10px; padding-bottom: calc(10px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; }
+/* 第23弾：縦向きはカメラ枠の大きさを固定する（読み取り欄の中身が増えても枠が伸び縮みしない＝解析する範囲と大きさが変わらない）。
+   幅いっぱい・高さは画面の 62%（正方形まで）。あふれた読み取り欄はスクロール */
+@media (orientation: portrait) {
+  .stage { flex: 0 0 auto; height: min(calc(100vw - 20px), 62vh); }
+  .panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
+}
 .read { background: var(--card); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); padding: 6px 10px; min-height: 56px; }
 .read-main { font-size: 17px; font-weight: 800; }
 .read-main .dice { font-size: 22px; letter-spacing: 2px; }

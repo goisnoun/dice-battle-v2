@@ -790,8 +790,15 @@
     if (still) return addTap(e.clientX - rect.left, e.clientY - rect.top);
     shutter($('hint-tap').hidden ? null : { fx, fy });
   });
-  // 枠の大きさが変わったら（下の欄の高さが変わった・回転した）止めた画像と枠表示を置き直す
-  new ResizeObserver(() => redrawStill()).observe($('stage'));
+  // 枠の大きさが変わったら（回転したなど）止めた画像と枠表示を置き直す。
+  // 第23弾：解析する範囲も変わるので、確定前なら多数決と安定化をやり直す（違う範囲の読み取りを混ぜない）
+  let stageSize = '';
+  new ResizeObserver(() => {
+    const st = $('stage'), sz = st.clientWidth + 'x' + st.clientHeight;
+    if (stageSize && sz !== stageSize && !confirmed && !held && !still) { vote.reset(); stab.reset(); sbw.reset(); stable = null; }
+    stageSize = sz;
+    redrawStill();
+  }).observe($('stage'));
   function label(text, x, y, color, dpr) {
     const w = octx.measureText(text).width + 12 * dpr;
     octx.fillStyle = 'rgba(0,0,0,.65)'; octx.fillRect(x - w / 2, y, w, 24 * dpr);
