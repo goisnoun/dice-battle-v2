@@ -1,7 +1,7 @@
 /* チンチロモンスター — iPad Safari で縦・横ともスクロールなしで1画面に収める
    第16弾：見た目を「水彩のにじみ × アメコミ（太い黒枠・吹き出し・バースト・集中線・ハーフトーン）」に。
-   第21弾：背景は 左＝青と稲妻／右＝赤〜橙と炎 の左右分け（.vs）。役なしの攻撃演出だけ淡い落ち着いた版。
-   素材は使わず CSS のグラデーションだけ。飾り（にじみ・ドット・集中線）はいつも文字の「下」に置き、文字の上には重ねない。
+   第22弾：背景は1枚絵 assets/ui/bg.jpg（左＝青と稲妻／右＝赤〜橙と炎）、ロゴは assets/ui/logo.png。役なしの攻撃演出だけ同じ絵を白くうすめた版。
+   ほかの飾りは CSS のグラデーションだけ。飾り（にじみ・ドット・集中線）はいつも文字の「下」に置き、文字の上には重ねない。
    影：キャラはシルエットに沿うドロップシャドウ＋足元の楕円の落ち影。ボタン・吹き出し・バーストはぼかさない「ずらし黒影」で、押すと沈む */
 :root {
   --paper: #fbf3df; --card: #fffdf6; --ink: #17161d; --sub: #55525f; --line: #17161d;
@@ -58,14 +58,9 @@ button { font: inherit; color: inherit; }
   padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); }
 .start-box { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; text-align: center; margin: auto 0; }
 h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
-.logo { position: relative; display: grid; place-items: center; padding: 26px 0 20px; }
-.logo-burst { position: absolute; inset: 0 6%; z-index: 0;
-  filter: drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink)) drop-shadow(8px 8px 0 var(--ink)); }
-.logo-burst::before { content: ''; position: absolute; inset: 0; clip-path: var(--burst); -webkit-clip-path: var(--burst);
-  background: radial-gradient(circle at 50% 45%, #fff6b0 0 28%, var(--yel) 58%, #ff9d00 100%); }
-.logo h1 { position: relative; z-index: 1; font-size: clamp(36px, 9vw, 60px); font-weight: 900; line-height: 1.02; color: #fff; letter-spacing: 1px;
-  text-shadow: var(--outline), 7px 7px 0 var(--ink); transform: rotate(-4deg); }
-.logo-dice { display: block; font-size: .55em; margin-bottom: 4px; text-shadow: none; }
+.logo { display: grid; place-items: center; padding: 4px 0 0; }
+.logo h1 { margin: 0; line-height: 0; }
+.logo img { display: block; width: min(440px, 86vw, 42vh); height: auto; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .25)); }
 .lead { margin: 0 0 12px; font-weight: 700; line-height: 1.5; text-align: left; }
 .small { font-size: 13px; color: var(--sub); margin: 0; line-height: 1.5; }
 #screen-start > .start-box > .small, .mode-row > span { justify-self: center; align-self: center; background: rgba(255, 255, 255, .88); border: 2px solid var(--ink); border-radius: 99px; padding: 3px 12px; color: var(--ink); font-weight: 700; }
@@ -73,8 +68,8 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .rule-mini b { color: var(--foe-ink); }
 .sheet.rules .rule-mini { padding-left: 22px; }
 /* 背の低い画面（スマホの横向きなど）でもタイトル画面が1画面に収まるように詰める */
-@media (max-height: 760px) { .start-box { gap: 10px; } .logo { padding: 16px 0 12px; } .logo h1 { font-size: clamp(30px, 7vh, 52px); } #screen-start .btn { padding: 9px 14px; } #screen-start .btn.big { padding: 11px 16px; } }
-@media (max-height: 560px) { .start-box { gap: 7px; } #screen-start .lead { display: none; } .logo { padding: 8px 0 6px; } .logo h1 { font-size: clamp(24px, 8vh, 38px); } .logo-dice { display: none; } #screen-start .btn { padding: 6px 12px; font-size: 15px; } #screen-start .btn.big { padding: 8px 14px; font-size: 17px; } }
+@media (max-height: 760px) { .start-box { gap: 10px; } .logo img { width: min(400px, 80vw, 36vh); } #screen-start .btn { padding: 9px 14px; } #screen-start .btn.big { padding: 11px 16px; } }
+@media (max-height: 560px) { .start-box { gap: 7px; } #screen-start .lead { display: none; } .logo img { width: min(300px, 60vh); } #screen-start .btn { padding: 6px 12px; font-size: 15px; } #screen-start .btn.big { padding: 8px 14px; font-size: 17px; } }
 @media (max-height: 560px) and (orientation: landscape) { .start-box { display: grid; grid-template-columns: 1fr 1fr; width: min(760px, 100%); align-items: center; } .start-box .logo { grid-row: span 6; } }
 .result-box { padding: 22px 18px; }
 .result-box h1 { font-size: clamp(30px, 7vw, 48px); font-weight: 900; color: #fff; text-shadow: var(--outline), 6px 6px 0 var(--ink); }
@@ -234,39 +229,15 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 
 /* ---------- 演出の背景（攻撃演出・ルーレット共通）：にじみ＋集中線。文字の下の層 ---------- */
 .show-fx { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-/* ---------- 第21弾：背景（正式なUIの方向：左＝ブルー／右＝レッドのアメコミ）。CSS のグラデーションだけ ----------
-   .vs の中身（app.js の paintVS）：vs-split（左右の色分け＋中央の光）／vs-lines（集中線）／vs-dots（外側のドット）／vs-bolt（左の稲妻）／vs-fire（右の炎）
-   いつも文字の下の層。.calm（役なしの攻撃演出）は淡い色で、稲妻と炎を出さない落ち着いた版 */
-.vs { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+/* ---------- 第22弾：背景（正式なUIの方向：左＝ブルー／右＝レッドのアメコミ）。1枚絵 ----------
+   .vs は背景の1枚絵（assets/ui/bg.jpg）を cover で敷くだけ。中央の光が上寄りなので縦位置は 30%
+   いつも文字の下の層。.calm（役なしの攻撃演出）は同じ絵を白くうすめた落ち着いた版 */
+.vs { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  background: var(--vs-l2) url("assets/ui/bg.jpg?v=28") center 30% / cover no-repeat; }
 .vs-page { position: fixed; z-index: -1; }
-.vs > i, .vs > span { position: absolute; }
-.vs-split { inset: 0;
-  background: radial-gradient(ellipse 46% 34% at 50% 44%, var(--vs-glow) 0, rgba(255, 255, 255, .45) 42%, transparent 72%),
-    linear-gradient(90deg, var(--vs-l1) 0%, var(--vs-l2) 24%, var(--vs-l3) 49.6%, var(--vs-r3) 50.4%, var(--vs-r2) 76%, var(--vs-r1) 100%); }
-.vs-lines { inset: -10%;
-  background: repeating-conic-gradient(from 0deg at 50% 46%, var(--vs-line) 0 .7deg, transparent .7deg 4.2deg, var(--vs-line) 4.2deg 4.6deg, transparent 4.6deg 7.4deg);
-  -webkit-mask-image: radial-gradient(closest-side at 50% 46%, transparent 38%, #000 92%); mask-image: radial-gradient(closest-side at 50% 46%, transparent 38%, #000 92%); }
-.vs-dots { inset: 0; background: radial-gradient(circle, var(--vs-dot) 1.5px, transparent 2px) 0 0 / 10px 10px;
-  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 22%, transparent 78%, #000 100%); mask-image: linear-gradient(90deg, #000 0, transparent 22%, transparent 78%, #000 100%); opacity: .8; }
-/* 稲妻（左）：ぎざぎざの形は中の i の clip-path、光は外の span の drop-shadow（clip の外にも光る） */
-.vs-bolt { width: min(30vw, 26vh); height: 40vh; filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 10px var(--vs-bolt-glow)) drop-shadow(0 0 22px var(--vs-bolt-glow)); }
-.vs-bolt i { position: absolute; inset: 0; background: linear-gradient(180deg, #fff, #fffbe0 60%, #fff3a6);
-  clip-path: polygon(52% 0, 74% 0, 58% 27%, 82% 24%, 44% 58%, 64% 55%, 22% 100%, 34% 62%, 14% 65%, 40% 33%, 20% 36%); }
-.vs-bolt.b1 { left: -6vw; top: -2vh; transform: rotate(-14deg); }
-.vs-bolt.b2 { left: -2vw; top: 46vh; width: 20vw; height: 36vh; transform: rotate(10deg) scaleX(-1); }
-.vs-bolt.b3 { left: 14vw; top: 8vh; width: 12vw; height: 22vh; transform: rotate(20deg); opacity: .75; }
-.vs-bolt.b4 { left: 8vw; top: 74vh; width: 12vw; height: 20vh; transform: rotate(-24deg); opacity: .7; }
-/* 炎（右）：先のとがった楕円を、下を軸にゆらす */
-.vs-fire { top: 0; bottom: 0; right: 0; width: min(38vw, 30vh); background: linear-gradient(270deg, rgba(227, 51, 12, .55), transparent 70%); }
-.vs-fire i { position: absolute; right: var(--x); top: var(--y); width: var(--w); height: var(--h); transform-origin: 50% 100%; mix-blend-mode: screen; opacity: .95;
-  background: linear-gradient(0deg, #fff6c2 0, #ffd23f 22%, #ff8f1e 50%, #f0461a 76%, rgba(200, 30, 10, 0) 100%);
-  clip-path: polygon(38% 0, 46% 16%, 44% 30%, 62% 20%, 60% 38%, 78% 52%, 92% 70%, 90% 88%, 74% 100%, 26% 100%, 10% 88%, 8% 70%, 20% 52%, 30% 36%, 26% 18%);
-  animation: vs-flick 1.1s var(--fd) ease-in-out infinite alternate; }
-@keyframes vs-flick { from { transform: scaleY(.92) skewX(6deg); } to { transform: scaleY(1.05) skewX(-3deg); } }
-@media (prefers-reduced-motion: reduce) { .vs-fire i { animation: none; } }
-/* 役なし（目がないとき）：淡い青／淡い赤、細い集中線だけ */
-.vs.calm, .show.y-none .vs { --vs-l1: #a9cdf2; --vs-l2: #c9e1f8; --vs-l3: #eef6fe; --vs-r1: #f2a39b; --vs-r2: #f8c6c0; --vs-r3: #fdeeec; --vs-glow: rgba(255, 255, 255, .7); --vs-line: rgba(255, 255, 255, .75); --vs-dot: rgba(60, 70, 110, .12); }
-.vs.calm .vs-bolt, .vs.calm .vs-fire, .show.y-none .vs-bolt, .show.y-none .vs-fire { display: none; }
+/* 役なし：同じ絵を白くうすめた、落ち着いた版 */
+.vs.calm, .show.y-none .vs { filter: saturate(.55) brightness(1.08); }
+.vs.calm::after, .show.y-none .vs::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, .55); }
 
 /* ---------- 攻撃演出（2段）。カード枠は外し、透過キャラを集中線とにじみの上に大きく。タップでスキップ ---------- */
 .show { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--vs-l2); cursor: pointer; touch-action: manipulation; overflow: hidden auto; }
@@ -502,7 +473,8 @@ body.mode-adult { --paper: #eadcc0; --card: #f7efdd; --ink: #2b2118; --sub: #6b5
   --wc-blue: rgba(63, 111, 176, .16); --wc-blue-edge: rgba(63, 111, 176, .3); --wc-red: rgba(181, 72, 63, .15); --wc-red-edge: rgba(181, 72, 63, .3); --wc-yel: rgba(200, 140, 40, .16); --wc-yel-edge: rgba(170, 110, 20, .28);
   font-family: "Klee", "Klee One", "Hannotate SC", "YuKyokasho", "Hiragino Maru Gothic ProN", -apple-system, sans-serif; }
 body.mode-adult { --vs-l1: #23406e; --vs-l2: #3f6fb0; --vs-l3: #c3d2e4; --vs-r1: #8e2f1e; --vs-r2: #c0602f; --vs-r3: #ecc893; --vs-glow: rgba(255, 248, 232, .85); --vs-line: rgba(255, 248, 232, .4); --vs-dot: rgba(43, 33, 24, .22); --vs-bolt-glow: #c3d2e4; }
-body.mode-adult .vs-fire i { opacity: .72; } body.mode-adult .vs-bolt { opacity: .75; }
+body.mode-adult .vs { filter: saturate(.7) brightness(.92); }
+body.mode-adult .show.y-none .vs { filter: saturate(.4) brightness(1.02); }
 body.mode-adult .btn, body.mode-adult .bubble, body.mode-adult .banner-btn { border-radius: 8px 14px 10px 16px; }
 body.mode-adult .seg button.on { background: #a0522d; }
 body.mode-adult .art:not(.has-img) { border-style: dotted; border-radius: 18px 10px 20px 12px; }
