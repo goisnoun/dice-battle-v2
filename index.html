@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -29,7 +29,7 @@
 <section id="screen-start" class="screen">
   <div class="start-box">
     <!-- 第22弾：ロゴは画像（assets/ui/logo.png）。説明は吹き出し -->
-    <div class="logo"><h1><img src="assets/ui/logo.png?v=29" alt="チンチロモンスター" width="600" height="565"></h1></div>
+    <div class="logo"><h1><img src="assets/ui/logo.png?v=30" alt="チンチロモンスター" width="600" height="565"></h1></div>
     <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
@@ -61,7 +61,8 @@
     </div>
   </header>
 
-  <div id="turn" class="turn">ブルーファーストのターン</div>
+  <!-- 第24弾：ターンの帯は出さない（いまのターンは上の枠の点滅、案内はカメラ枠の右上）。中身は記録用に更新だけ続ける -->
+  <div id="turn" class="turn" hidden>ブルーファーストのターン</div>
 
   <div id="stage" class="stage">
     <video id="video" playsinline muted autoplay></video>
@@ -71,7 +72,7 @@
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
     <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次の人が「振った！」を押すと再開します</small></div>
-    <button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button>
+    <div class="stage-top"><span id="stage-ask" class="stage-ask">📷 お椀のサイコロ3個を映してね</span><button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button></div>
   </div>
 
   <div class="panel">
@@ -270,8 +271,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=29"></script>
-<script src="vision.js?v=29"></script>
-<script src="app.js?v=29"></script>
+<script src="rules.js?v=30"></script>
+<script src="vision.js?v=30"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>

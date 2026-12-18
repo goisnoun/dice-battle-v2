@@ -120,6 +120,7 @@
     const prev = game.last[1 - t];
     el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀のサイコロ${DICE}個を映してね` +
       (prev ? `<br><small class="atodashi">${R.atodashiText(PLAYERS[1 - t].short, prev)}（${prev.join('・')}）</small>` : '');
+    $('stage-ask').textContent = `${ICON[t]} お椀のサイコロ${DICE}個を映してね`;
     renderStatus();
     renderRead();
   }

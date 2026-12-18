@@ -81,6 +81,14 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .fighter { flex: 1; position: relative; background: var(--card); border: 3px solid var(--ink); border-radius: 14px; padding: 6px 10px; min-width: 0;
   box-shadow: 3px 3px 0 var(--ink); transition: opacity .2s, box-shadow .2s, transform .2s; opacity: .7; }
 .fighter.active { opacity: 1; box-shadow: var(--sh) var(--sh) 0 var(--ink); transform: translate(-1px, -1px); }
+/* 第24弾：いまのターンの人の枠を点滅（プレイヤー色の太いふちと光） */
+#f-0.active { --pc: var(--me); } #f-1.active { --pc: var(--foe); }
+.fighter.active { animation: turn-blink 1s ease-in-out infinite; }
+@keyframes turn-blink {
+  0%, 100% { border-color: var(--ink); box-shadow: var(--sh) var(--sh) 0 var(--ink); }
+  50% { border-color: var(--pc); box-shadow: var(--sh) var(--sh) 0 var(--ink), 0 0 0 4px var(--pc), 0 0 18px 6px var(--pc); }
+}
+@media (prefers-reduced-motion: reduce) { .fighter.active { animation: none; border-color: var(--pc); box-shadow: var(--sh) var(--sh) 0 var(--ink), 0 0 0 4px var(--pc); } }
 #f-0.active { background: linear-gradient(180deg, #dbe8ff, var(--card) 70%); }
 #f-1.active { background: linear-gradient(180deg, #ffdfe1, var(--card) 70%); }
 .f-name { font-weight: 900; font-size: 15px; }
@@ -95,6 +103,7 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 @keyframes pop { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.25); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 
 /* いまのターン：プレイヤー色の吹き出し */
+.turn[hidden] { display: none !important; }
 .turn { margin: 8px 10px 0; padding: 6px 12px; border: 3px solid var(--ink); border-radius: 16px; background: var(--me); color: #fff; box-shadow: 4px 4px 0 var(--ink);
   font-weight: 800; font-size: 15px; text-align: center; line-height: 1.35; text-shadow: 0 2px 0 rgba(0, 0, 0, .3); }
 .turn.foe { background: var(--foe); }
@@ -110,14 +119,18 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .stage-pause { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(0,0,0,.72); color: #fff; font-size: 20px; font-weight: bold; line-height: 1.6; pointer-events: none; }
 .stage-pause small { font-size: 14px; font-weight: normal; opacity: .85; }
 .still-tag { position: absolute; left: 8px; right: 8px; bottom: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; text-align: center; pointer-events: none; }
+.stage-top { position: absolute; right: 8px; top: 8px; left: 8px; display: flex; justify-content: flex-end; align-items: center; gap: 6px; pointer-events: none; }
+.stage-top > * { pointer-events: auto; }
+.stage-ask { border: 2px solid #fff; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; pointer-events: none; }
+.stage-top .chip { position: static; flex: 0 0 auto; }
 .chip { position: absolute; right: 8px; top: 8px; border: 2px solid #fff; border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); }
 .chip.chip-left { right: auto; left: 8px; background: rgba(20,110,170,.85); }
 
 .panel { padding: 8px 10px; padding-bottom: calc(10px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; }
 /* 第23弾：縦向きはカメラ枠の大きさを固定する（読み取り欄の中身が増えても枠が伸び縮みしない＝解析する範囲と大きさが変わらない）。
-   幅いっぱい・高さは画面の 62%（正方形まで）。あふれた読み取り欄はスクロール */
+   幅いっぱい・高さは画面（ツールバーを除いた小さい方の高さ svh）の 62%（正方形まで）。あふれた読み取り欄はスクロール */
 @media (orientation: portrait) {
-  .stage { flex: 0 0 auto; height: min(calc(100vw - 20px), 62vh); }
+  .stage { flex: 0 0 auto; height: min(calc(100vw - 20px), 58vh); height: min(calc(100vw - 20px), 62svh); }
   .panel { flex: 1 1 0; min-height: 0; overflow-y: auto; }
 }
 .read { background: var(--card); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); padding: 6px 10px; min-height: 56px; }
