@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -29,9 +29,8 @@
 <section id="screen-start" class="screen">
   <div class="start-box">
     <!-- 第22弾：ロゴは画像（assets/ui/logo.png）。説明は吹き出し -->
-    <div class="logo"><h1><img src="assets/ui/logo.png?v=32" alt="チンチロモンスター" width="600" height="565"></h1></div>
+    <div class="logo"><h1><img src="assets/ui/logo.png?v=33" alt="チンチロモンスター" width="600" height="565"></h1></div>
     <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
-    <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
     <div id="mode-row" class="mode-row" hidden><span>モード</span><div id="mode-pick" class="seg"></div></div>
     <button id="btn-start" class="btn big primary">⚔️ 対戦スタート</button>
@@ -44,19 +43,18 @@
 
 <!-- ===== バトル画面 ===== -->
 <section id="screen-battle" class="screen" hidden>
+  <!-- 第27弾：ステータスは 左上＝★☆（勝ち数）／右上＝HP、その下にHPバー、下の段に召喚中のモンスターの顔（丸）と前の目（サイコロだけ・大きく） -->
   <header class="status">
     <div class="fighter" id="f-0">
-      <div class="f-name">🔵 ブルーファースト <span class="f-wins" aria-label="勝ち数"></span></div>
+      <div class="f-top"><span class="f-name" aria-label="ブルーファースト">🔵<span class="f-wins" aria-label="勝ち数"></span></span><span class="f-hp"><small>HP</small><span class="hp">100</span></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">100</span><span class="last">前の目 <b>－</b></span></div>
-      <div class="f-mon"></div>
+      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b></span></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
-      <div class="f-name">🔴 レッドセカンド <span class="f-wins" aria-label="勝ち数"></span></div>
+      <div class="f-top"><span class="f-name" aria-label="レッドセカンド">🔴<span class="f-wins" aria-label="勝ち数"></span></span><span class="f-hp"><small>HP</small><span class="hp">100</span></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="hp">100</span><span class="last">前の目 <b>－</b></span></div>
-      <div class="f-mon"></div>
+      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b></span></div>
       <div class="pop" hidden></div>
     </div>
   </header>
@@ -72,6 +70,11 @@
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
     <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次の人が「振ったらタップ」を押すと再開します</small></div>
+    <!-- 第27弾：ターン開始はカメラ枠の中に。映像は映したまま暗くして（読み取りは止めたまま）、その上に「〇〇のターン」と吹き出し。「振ったらタップ」は下のボタンの場所 -->
+    <div id="banner" class="banner" hidden>
+      <div class="banner-who" id="banner-who"></div>
+      <p class="banner-msg bubble" id="banner-msg">サイコロを振って出た目を撮影して<br>チロモンを召喚せよ！</p>
+    </div>
     <div class="stage-top"><span id="stage-ask" class="stage-ask">📷 お椀のサイコロ3個を映してね</span><button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button></div>
   </div>
 
@@ -88,6 +91,7 @@
     </div>
     <div class="buttons">
       <!-- ボタンは2つだけ：「チロモン召喚！」（横長の大きいメイン）と「再読み取り」（小さめ）。☰ はメニュー -->
+      <button id="btn-rolled" class="btn big banner-btn rolled">🎲 振ったらタップ</button>
       <button id="btn-ok" class="btn primary summon" disabled>🐲 チロモン召喚！</button>
       <button id="btn-reread" class="btn reread">🔄 再読み取り</button>
       <button id="btn-menu" class="btn icon" title="メニュー">☰</button>
@@ -131,17 +135,6 @@
     </div>
     <div class="show-skip">タップでスキップ ▶</div>
     <button id="show-next" class="btn big primary show-next" hidden>次へ ▶</button>
-  </div>
-
-  <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
-  <div id="banner" class="banner" hidden>
-    <!-- 第25弾：上にカメラ画面と同じステータス（HP・前の目・モンスター）を出したまま、どの目を出すか考えられるように。文字は名前・吹き出し・ボタンだけ -->
-    <div class="vs" aria-hidden="true"></div>
-    <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
-    <div class="banner-round" id="banner-round"></div>
-    <div class="banner-who" id="banner-who"></div>
-    <p class="banner-msg bubble" id="banner-msg">サイコロを振って出た目を撮影して<br>チロモンを召喚せよ！</p>
-    <button id="btn-rolled" class="btn big banner-btn">🎲 振ったらタップ</button>
   </div>
 
   <!-- 1回休み（ヒフミで眠った／ションベン）：休む人のバナーは出さず、これを挟んで同じ人のターン開始バナーへ -->
@@ -280,8 +273,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=32"></script>
-<script src="vision.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="rules.js?v=33"></script>
+<script src="vision.js?v=33"></script>
+<script src="app.js?v=33"></script>
 </body>
 </html>

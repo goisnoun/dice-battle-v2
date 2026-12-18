@@ -64,7 +64,7 @@
   function show(id) {
     if (id !== 'screen-battle') turnBg(-1);
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
-    endShow(); endRoulette(); $('banner').hidden = true; $('skipnote').hidden = true; $('roundnote').hidden = true;
+    endShow(); endRoulette(); setBanner(false); $('skipnote').hidden = true; $('roundnote').hidden = true;
     if (id === 'screen-start') renderStart();
     if (id === 'screen-battle') startCamera(); else stopCamera();
   }
@@ -96,15 +96,18 @@
     $('stage-pause').hidden = next !== 'attacking'; // 攻撃中は映像を暗くして「読んでいない」と分かるように
   }
 
-  // ターン開始バナー（全画面）：カメラ映像を隠し、認識を完全に止める。サイコロを取って振り終わったら「振った！」
+  // ターン開始（第27弾：カメラ枠の中）：映像は暗くして見せたまま、認識は完全に止める。サイコロを取って振り終わったら「振ったらタップ」
+  // 下のボタンの場所は「振ったらタップ」だけにする（#screen-battle.on-banner）
+  function setBanner(on) {
+    $('banner').hidden = !on;
+    $('screen-battle').classList.toggle('on-banner', on);
+  }
   function showBanner() {
     stopReading('banner');
-    const t = game.turn, foe = 1 - t, b = $('banner');
+    const t = game.turn, b = $('banner');
     b.className = 'banner' + (t === 1 ? ' foe' : '');
     $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}のターン`;
-    $('banner-round').textContent = `ラウンド${game.round}　${PLAYERS[0].short} ${game.wins[0]} − ${game.wins[1]} ${PLAYERS[1].short}`;
-    b.style.setProperty('--status-h', Math.round(document.querySelector('#screen-battle .status').getBoundingClientRect().bottom) + 'px');
-    b.hidden = false;
+    setBanner(true);
     turnBg(t);
     $('turn').classList.toggle('foe', t === 1);
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
@@ -118,7 +121,7 @@
     vote.reset(); stab.reset(); sbw.reset(); stable = null; latest = null; confirmed = null; rereads = 0; unknownSince = 0; held = null;
     leaveStill();
     octx.clearRect(0, 0, overlay.width, overlay.height);
-    $('banner').hidden = true; $('stage-pause').hidden = true;
+    setBanner(false); $('stage-pause').hidden = true;
     phase = 'reading';
     lockUntil = performance.now() + 1200;
     const t = game.turn;
@@ -142,9 +145,29 @@
       const fill = f.querySelector('.hpfill');
       fill.style.width = pct + '%';
       paintHp(fill, i, pct);
-      f.querySelector('.last b').textContent = game.last[i] ? game.last[i].map(v => FACE[v]).join('') + ' ' + game.last[i].join('・') : '－';
-      f.querySelector('.f-mon').textContent = game.mon[i] ? '召喚中：' + game.mon[i].name : '';  // どちらのモンスターが出ているか
+      const last = f.querySelector('.last');
+      last.querySelector('b').textContent = game.last[i] ? game.last[i].map(v => FACE[v]).join('') : '－'; // 第27弾：サイコロの絵だけ（数字なし）
+      last.classList.toggle('none', !game.last[i]);
+      paintMonFace(f.querySelector('.f-mon'), game.mon[i]);
     }
+  }
+  // 召喚中のモンスター：丸い枠に顔だけ（rules.js の artFace の顔の位置で切り抜く）。絵が無いときは名前の1文字目
+  function paintMonFace(box, mon) {
+    const key = mon ? mon.no + ':' + mode : '';
+    if (box.dataset.key === key) return;
+    box.dataset.key = key;
+    box.innerHTML = '';
+    box.classList.toggle('on', !!mon);
+    box.title = mon ? '召喚中：' + mon.name : '';
+    if (!mon) return;
+    const src = R.artPath(mon, mode), fallback = () => { box.textContent = mon.name[0]; };
+    if (artMissing.has(src)) return fallback();
+    const f = R.artFace(mon, mode), w = 120 / f.s, img = new Image();
+    img.alt = mon.name;
+    img.onerror = () => { artMissing.add(src); if (box.dataset.key === key) { box.innerHTML = ''; fallback(); } };
+    Object.assign(img.style, { width: w + '%', left: (50 - f.x * w) + '%', top: (50 - f.y * w) + '%' });
+    img.src = src;
+    box.appendChild(img);
   }
 
   // HPバーの色：プレイヤーカラー（青／赤）。残りが少なくなったら警告色に寄せる
@@ -528,14 +551,16 @@
       atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, shonben_count: game.shonben, skip_count: game.skips, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
     const how = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
       (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}で天丼、自滅…！　` : '');
-    const score = `${PLAYERS[0].short} ${game.wins[0]} − ${game.wins[1]} ${PLAYERS[1].short}`;
     renderStatus();
     if (!matchOver) {
       const rn = $('roundnote');
       rn.className = 'skipnote roundnote ' + (winner === 0 ? 'win-blue' : 'win-red');
-      $('round-title').innerHTML = `<span class="round-no">ラウンド${game.round}</span>${ICON[winner]} ${NAMES[winner]}の勝ち！`;
-      $('round-msg').innerHTML = (how ? `<small>${how}</small><br>` : '') + score;
-      $('round-next').textContent = `▶ ラウンド${game.round + 1}へ（${ICON[1 - winner]} ${PLAYERS[1 - winner].short}が先攻）`;
+      // 第27弾：「ラウンド○　ブルー 0 − 0 レッド」は出さない（勝ち数は上のステータスの★）
+      rn.style.setProperty('--status-h', Math.round(document.querySelector('#screen-battle .status').getBoundingClientRect().bottom) + 'px');
+      $('round-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
+      $('round-msg').textContent = how;
+      $('round-msg').hidden = !how;
+      $('round-next').textContent = `▶ 次のラウンドへ（${ICON[1 - winner]} ${PLAYERS[1 - winner].short}が先攻）`;
       rn.dataset.loser = 1 - winner;
       rn.hidden = false;
       setTimeout(() => { if (!rn.hidden) $('round-next').focus(); }, 0);
@@ -543,7 +568,8 @@
     }
     $('screen-result').className = 'screen win-' + GA_P[winner];
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
-    $('result-text').innerHTML = (how ? `${how}<br>` : '') + `2本先取　<b>${score}</b>`;
+    $('result-text').textContent = how;
+    $('result-text').hidden = !how;
     show('screen-result');
   }
   $('round-next').onclick = () => {
@@ -988,7 +1014,6 @@
   /* ---------- ボタン ---------- */
   $('btn-start').onclick = newGame;
   $('btn-rolled').onclick = () => { if (phase === 'banner' && !game.over) beginTurn(); }; // 振り終わったら、カメラ映像と認識を開始
-  $('banner-menu').onclick = () => openModal('dlg-menu');
   for (const b of document.querySelectorAll('#mode-pick button')) b.onclick = () => setMode(b.dataset.mode);
   $('btn-zukan').onclick = openZukan;
   $('menu-zukan').onclick = () => { closeModal('dlg-menu'); openZukan(); };

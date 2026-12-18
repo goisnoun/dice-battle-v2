@@ -91,14 +91,24 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 @media (prefers-reduced-motion: reduce) { .fighter.active { animation: none; border-color: var(--pc); box-shadow: var(--sh) var(--sh) 0 var(--ink), 0 0 0 4px var(--pc); } }
 #f-0.active { background: linear-gradient(180deg, #dbe8ff, var(--card) 70%); }
 #f-1.active { background: linear-gradient(180deg, #ffdfe1, var(--card) 70%); }
-.f-name { font-weight: 900; font-size: 15px; }
+.f-name { font-weight: 900; font-size: 16px; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 #f-0 .f-name { color: var(--me-ink); } #f-1 .f-name { color: var(--foe-ink); }
 .hpbar { height: 12px; background: #e9e4d6; border: 2px solid var(--ink); border-radius: 7px; overflow: hidden; margin: 4px 0; }
 .hpfill { height: 100%; width: 100%; background: var(--ok); transition: width .6s ease, background .3s; }
-.f-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--sub); gap: 6px; }
-.hp { font-size: 19px; font-weight: 900; color: var(--ink); }
-.last b { color: var(--ink); font-size: 15px; letter-spacing: 1px; }
-.f-mon { font-size: 12px; font-weight: 800; color: #9a5b00; min-height: 1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 第27弾：上の段＝左に★☆・右にHP。下の段＝モンスターの顔（丸）と前の目（サイコロだけ・大きく） */
+.f-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; line-height: 1.1; }
+.f-hp { white-space: nowrap; font-weight: 900; color: var(--ink); }
+.f-hp small { font-size: 11px; margin-right: 2px; color: var(--sub); }
+.hp { font-size: 20px; font-weight: 900; color: var(--ink); }
+.f-row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
+.last { flex: 1; min-width: 0; text-align: center; line-height: 1; }
+.last b { color: var(--ink); font-size: clamp(36px, 10.5vw, 72px); letter-spacing: 0; white-space: nowrap; font-weight: 400; }
+.last.none b { font-size: 20px; color: var(--sub); }
+.f-mon { flex: 0 0 auto; position: relative; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; display: none; align-items: center; justify-content: center;
+  background: #fff; border: 3px solid var(--ink); box-shadow: 0 0 0 2px #fff, 2px 2px 0 2px var(--ink); font-weight: 900; font-size: 20px; color: var(--ink); }
+.f-mon.on { display: flex; }
+#f-0 .f-mon { border-color: var(--me); background: #dbe8ff; } #f-1 .f-mon { border-color: var(--foe); background: #ffdfe1; }
+.f-mon img { position: absolute; height: auto; max-width: none; }
 .pop { position: absolute; right: 10px; top: 2px; font-size: 28px; font-weight: 900; color: var(--yel); text-shadow: var(--outline), 3px 3px 0 var(--ink); animation: pop 1.1s ease-out forwards; pointer-events: none; }
 @keyframes pop { 0% { transform: translateY(8px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.25); opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
 
@@ -123,6 +133,13 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .stage-top > * { pointer-events: auto; }
 .stage-ask { border: 2px solid #fff; border-radius: 99px; padding: 3px 10px; font-size: 13px; font-weight: 800; color: #fff; background: rgba(0,0,0,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; pointer-events: none; }
 .stage-top .chip { position: static; flex: 0 0 auto; }
+/* 第27弾：ターン開始はカメラ枠の中。映像は暗く（読み取りは止めたまま）、その上に「〇〇のターン」と吹き出し */
+.stage > .banner { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; text-align: center; background: rgba(8, 8, 16, .72); cursor: default; }
+.on-banner .stage-top { display: none; }
+#btn-rolled { display: none; }
+.on-banner #btn-rolled { display: block; flex: 1 1 auto; }
+.on-banner #read, .on-banner #btn-ok, .on-banner #btn-reread, .on-banner #btn-input { display: none; }
+.on-banner .panel { justify-content: center; }
 .chip { position: absolute; right: 8px; top: 8px; border: 2px solid #fff; border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 700; color: #fff; background: rgba(0,0,0,.55); }
 .chip.chip-left { right: auto; left: 8px; background: rgba(20,110,170,.85); }
 
@@ -175,12 +192,11 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 /* 背の低い画面（スマホ横向きなど）では詰める */
 @media (max-height: 500px) {
   :root { --sh: 3px; }
-  .f-name { font-size: 13px; } .hp { font-size: 15px; } .turn { font-size: 13px; padding: 4px 8px; }
+  .f-name { font-size: 13px; } .hp { font-size: 15px; } .f-row { min-height: 34px; } .f-mon { width: 34px; height: 34px; } .last b { font-size: 30px; } .turn { font-size: 13px; padding: 4px 8px; }
   .hints { display: none; } .still-tag { display: none; } .btn { padding: 8px 10px; font-size: 15px; } .btn.big { font-size: 16px; padding: 10px; }
   .read { min-height: 0; flex-shrink: 0; } .read-main { font-size: 15px; }
   .ask-dice { font-size: 24px; } .ask { font-size: 16px; display: inline; } .turn small { display: none; }
   .buttons .btn.summon { font-size: 18px; padding: 10px; flex-basis: 0; }
-  .f-row { flex-wrap: nowrap; white-space: nowrap; } .last { overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ---------- ダイアログ（コマ） ---------- */
@@ -225,27 +241,25 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .zd-text { font-size: 17px; line-height: 1.6; min-height: 3.2em; }
 
 /* ---------- ターン開始バナー・1回休み（全画面）：プレイヤー色のにじみ＋集中線。飾りは ::before/::after で文字の下 ---------- */
-.banner, .skipnote { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; overflow: hidden;
+.skipnote { position: fixed; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; overflow: hidden;
   background: var(--vs-l2); }
-.banner > *, .skipnote > * { position: relative; z-index: 1; }
-.banner > .vs, .skipnote > .vs { position: absolute; z-index: 0; }
-.banner > .banner-menu { position: absolute; z-index: 2; bottom: max(12px, env(safe-area-inset-bottom)); right: 12px; }
-/* 第25弾：ターン開始の画面でも、上のステータス（HP・前の目・モンスター）をカメラ画面と同じ場所に見せておく */
-.banner { padding-top: calc(var(--status-h, 120px) + 16px); }
-#screen-battle:has(#banner:not([hidden])) .status { position: relative; z-index: 27; }
+.skipnote > * { position: relative; z-index: 1; }
+.skipnote > .vs { position: absolute; z-index: 0; }
+/* 第27弾：ラウンドの決着でも上のステータス（★☆）を見せておく */
+.roundnote { padding-top: calc(var(--status-h, 120px) + 16px); }
+#screen-battle:has(#roundnote:not([hidden])) .status { position: relative; z-index: 27; }
 .banner-who { font-size: clamp(22px, 6.2vw, 56px); white-space: nowrap; font-weight: 900; color: #fff; line-height: 1.15; text-shadow: var(--outline), 6px 6px 0 var(--ink); transform: rotate(-2deg); }
 .banner .banner-who { -webkit-text-fill-color: var(--me); }
 .banner.foe .banner-who { -webkit-text-fill-color: var(--foe); }
 .banner-msg { margin: 0; font-size: clamp(16px, 4.2vw, 30px); font-weight: 900; line-height: 1.4; white-space: nowrap; padding: 14px 22px; text-align: center; }
 .banner-btn { background: var(--yel); color: var(--ink); font-weight: 900; min-width: min(360px, 90%); font-size: 26px; padding: 18px 22px; border-radius: 18px; --sh: 7px; }
-.banner-menu { background: #fff; }
+.banner-btn.rolled { min-width: 0; }
 
 /* 第26弾：2本先取。勝ち数の★、ラウンド表示、ラウンドの決着、WIN画面 */
-.f-wins { font-size: .9em; letter-spacing: 1px; color: #f5a700; -webkit-text-stroke: .6px var(--ink); white-space: nowrap; }
-.round-no { display: block; font-size: .55em; }
-.banner-round { font-size: 15px; font-weight: 900; background: #fff; border: 2px solid var(--ink); border-radius: 99px; padding: 4px 14px; box-shadow: 3px 3px 0 var(--ink); }
+.f-wins { font-size: 1.15em; letter-spacing: 1px; color: #f5a700; -webkit-text-stroke: .6px var(--ink); white-space: nowrap; }
 .round-title { white-space: nowrap; font-size: clamp(24px, 6.4vw, 54px); font-weight: 900; color: #fff; line-height: 1.2; text-shadow: var(--outline), 6px 6px 0 var(--ink); transform: rotate(-2deg); }
 .roundnote.win-blue .round-title { -webkit-text-fill-color: var(--me); } .roundnote.win-red .round-title { -webkit-text-fill-color: var(--foe); }
+.roundnote .skipnote-msg { font-size: clamp(16px, 4vw, 26px); }
 .win-big { font-size: clamp(72px, 22vw, 150px); font-weight: 900; line-height: 1; color: var(--yel); letter-spacing: 4px; text-shadow: var(--outline), 8px 8px 0 var(--ink); transform: rotate(-5deg); animation: rise .5s ease-out; }
 .skipnote { --c: rgba(99, 102, 241, .18); --ce: rgba(79, 70, 229, .32); }
 .skipnote.shonben { --c: var(--wc-yel); --ce: var(--wc-yel-edge); }
@@ -262,15 +276,14 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
   background: var(--vs-l2) url("assets/ui/bg.jpg?v=28") center 30% / cover no-repeat; }
 .vs-page { position: fixed; z-index: -1; }
 /* 第25弾：バトル中はいまのターンの人の色1色。青＝絵の左半分と、それを鏡に映したもの／赤＝右半分と、その鏡 */
-body.turn-blue .vs-page, body.turn-red .vs-page, body.turn-blue .banner > .vs, body.turn-red .banner > .vs { background: var(--vs-l2); }
-body.turn-red .vs-page, body.turn-red .banner > .vs { background: var(--vs-r2); }
-body.turn-blue .vs-page::before, body.turn-blue .vs-page::after, body.turn-red .vs-page::before, body.turn-red .vs-page::after,
-body.turn-blue .banner > .vs::before, body.turn-blue .banner > .vs::after, body.turn-red .banner > .vs::before, body.turn-red .banner > .vs::after {
+body.turn-blue .vs-page, body.turn-red .vs-page { background: var(--vs-l2); }
+body.turn-red .vs-page { background: var(--vs-r2); }
+body.turn-blue .vs-page::before, body.turn-blue .vs-page::after, body.turn-red .vs-page::before, body.turn-red .vs-page::after {
   content: ''; position: absolute; inset: -3%; background: url("assets/ui/bg.jpg?v=28") calc(50% + 1.5vw) 30% / cover no-repeat; }
 /* 絵の真ん中の境目（青と赤の線）が出ないように、絵を少し大きく敷いて 1.5vw ずらし、境目を切り落としてから鏡に映す */
-body.turn-blue .vs-page::before, body.turn-blue .vs-page::after, body.turn-blue .banner > .vs::before, body.turn-blue .banner > .vs::after { clip-path: inset(0 49.8% 0 0); }
-body.turn-red .vs-page::before, body.turn-red .vs-page::after, body.turn-red .banner > .vs::before, body.turn-red .banner > .vs::after { clip-path: inset(0 0 0 49.8%); background-position: calc(50% - 1.5vw) 30%; }
-body.turn-blue .vs-page::after, body.turn-red .vs-page::after, body.turn-blue .banner > .vs::after, body.turn-red .banner > .vs::after { transform: scaleX(-1); }
+body.turn-blue .vs-page::before, body.turn-blue .vs-page::after { clip-path: inset(0 49.8% 0 0); }
+body.turn-red .vs-page::before, body.turn-red .vs-page::after { clip-path: inset(0 0 0 49.8%); background-position: calc(50% - 1.5vw) 30%; }
+body.turn-blue .vs-page::after, body.turn-red .vs-page::after { transform: scaleX(-1); }
 /* 役なし：同じ絵を白くうすめた、落ち着いた版 */
 .vs.calm, .show.y-none .vs { filter: saturate(.55) brightness(1.08); }
 .vs.calm::after, .show.y-none .vs::after { content: ''; position: absolute; inset: 0; background: rgba(255, 255, 255, .55); }
