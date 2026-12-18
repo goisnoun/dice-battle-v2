@@ -350,22 +350,20 @@
       } },
       { ms: res.instant ? 1600 : 1500, enter() { // 第2段：ダメージ発表（目3つ・合計ダメージ・シェイク・HPバーが減っていく）
         $('show-0').hidden = true; $('show-ci').hidden = true; s1.hidden = true; s2.hidden = false;
-        $('show-who').textContent = res.bousou ? `${ICON[t]} ${NAMES[t]}の${sm.name}で天丼！` : `${ICON[t]} ${NAMES[t]}の${sm.name}の攻撃！`;
-        $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('');
+        // 第28弾：上の吹き出しは「🔵 モンスターの攻撃！」（プレイヤー名なし）。サイコロの間に＋
+        $('show-who').textContent = res.bousou ? `${ICON[t]} ${sm.name}で天丼！` : `${ICON[t]} ${sm.name}の攻撃！`;
+        $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('<i class="plus">＋</i>');
         const dmg = $('show-dmg');
         dmg.className = 'show-dmg burst-wrap size-' + fx.size; // ダメージはバースト（ぎざぎざの吹き出し）の上に
         dmg.innerHTML = '<span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"></span>';
         dmg.lastChild.innerHTML = res.instant ? '一撃必殺！' : `${hit.dealt}<br><small>ダメージ</small>`;
-        const extra = $('show-extra'); // 出目越え／天丼のお知らせ
-        extra.hidden = !(res.atodashi || res.bousou);
-        extra.className = 'show-extra' + (res.bousou ? ' bousou' : ' atodashi');
-        extra.textContent = res.bousou ? '天丼！ダメージが自分に！' : res.atodashi ? `出目越え+${R.ATODASHI_BONUS}！` : '';
-        const sleep = $('show-sleep'); // ターンスキップのお知らせ（シゴロ：相手が休む／ヒフミ・ションベン：自分が休む）
-        sleep.hidden = skipWho < 0 || hit.ko;
-        sleep.className = 'show-sleep' + (sk ? ' ' + sk.why : '');
-        sleep.textContent = sk ? R.SKIP_NOTE[sk.why] : '';
-        $('show-calc').textContent = res.instant ? `${NAMES[foe]}のHPをすべて削った！` : calcText(res);
-        $('show-hp-name').textContent = `${ICON[target]} ${NAMES[target]}`;
+        // 第28弾：効果（役の倍率・固定・出目越え・天丼・休み）はダメージの下に札で並べる。下の計算の枠はなし
+        const tags = effectTags(res).map(e => `<span class="fx-tag ${e[0]}">${e[1]}</span>`);
+        if (skipWho >= 0 && !hit.ko && sk) tags.push(`<span class="fx-tag sleep ${sk.why}">${R.SKIP_NOTE[sk.why]}</span>`);
+        $('show-extra').innerHTML = tags.join('');
+        $('show-extra').hidden = !tags.length;
+        $('show-hp-name').textContent = ICON[target]; // 名前はなし（🔵🔴とバーで分かる）
+        $('show-hp-from').textContent = Math.max(0, from) + ' →'; // 与える前 → 与えた後
         replay(s2); replay(dmg);
         shake(fx.shake);
         const pop = $('f-' + target).querySelector('.pop');
@@ -408,6 +406,18 @@
     showBanner();
   }
   // ダメージの内訳：出目越え・天丼のときはひとこと足す
+  // ダメージの下に並べる効果の札：[種類, 文字]
+  function effectTags(r) {
+    const out = [];
+    if (r.shonben || r.instant) return out;
+    const id = r.yaku.id;
+    if (id === 'zorome') out.push(['mult', `ゾロ目 ×${r.mult}`]);
+    else if (id === 'me') out.push(['mult', `ペア${r.yaku.pair}＋${r.yaku.me} ×2`]);
+    else if (r.yaku.fixed != null) out.push(['fixed', `${r.yaku.name} ${r.damage}ダメージ固定`]);
+    if (r.atodashi) out.push(['atodashi', `出目越え ＋${R.ATODASHI_BONUS}`]);
+    if (r.bousou) out.push(['bousou', '天丼！ダメージは自分に']);
+    return out;
+  }
   function calcText(res) {
     if (res.atodashi) return `${formula(res)} ＋ 出目越え${R.ATODASHI_BONUS} ＝ ${res.total}ダメージ`;
     if (res.bousou) return `${formula(res)}（天丼：自分が受ける）`;
@@ -539,7 +549,7 @@
     return f;
   }
 
-  // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（負けた人が先攻）
+  // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（勝った人が先攻）
   function finish(winner) {
     game.over = true;
     stopReading('over');
@@ -560,8 +570,8 @@
       $('round-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
       $('round-msg').textContent = how;
       $('round-msg').hidden = !how;
-      $('round-next').textContent = `▶ 次のラウンドへ（${ICON[1 - winner]} ${PLAYERS[1 - winner].short}が先攻）`;
-      rn.dataset.loser = 1 - winner;
+      $('round-next').textContent = `▶ 次のラウンドへ（${ICON[winner]} ${PLAYERS[winner].short}が先攻）`;
+      rn.dataset.first = winner; // 第28弾：次のラウンドは勝った人が先攻
       rn.hidden = false;
       setTimeout(() => { if (!rn.hidden) $('round-next').focus(); }, 0);
       return;
@@ -577,7 +587,7 @@
     if (rn.hidden) return;
     rn.hidden = true;
     game.round++;
-    resetRound(+rn.dataset.loser);
+    resetRound(+rn.dataset.first);
     renderStatus(); renderRead();
     showBanner();
   };
