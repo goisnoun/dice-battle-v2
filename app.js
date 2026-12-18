@@ -19,6 +19,11 @@
   const ICON = PLAYERS.map(p => p.icon);
   const GA_P = PLAYERS.map(p => p.color);    // GA4 のプレイヤー値（blue / red）
   const FACE = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+  // 第29弾：画面に出すサイコロの絵（SVG）。1の目だけ赤く大きく。大きさは文字の大きさ（1em）に合わせる
+  const PIPS = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[28, 28], [50, 50], [72, 72]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+    5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]], 6: [[28, 26], [72, 26], [28, 50], [72, 50], [28, 74], [72, 74]] };
+  const die = v => `<svg class="die" viewBox="0 0 100 100" role="img" aria-label="${v}"><rect x="5" y="5" width="90" height="90" rx="18" fill="#fff" stroke="#17161d" stroke-width="7"/>` +
+    (PIPS[v] || []).map(([x, y]) => v === 1 ? `<circle cx="50" cy="50" r="15" fill="#e0262c"/>` : `<circle cx="${x}" cy="${y}" r="9.5" fill="#17161d"/>`).join('') + '</svg>';
   const $ = id => document.getElementById(id);
 
   /* ---------- GA4 ---------- */
@@ -146,7 +151,7 @@
       fill.style.width = pct + '%';
       paintHp(fill, i, pct);
       const last = f.querySelector('.last');
-      last.querySelector('b').textContent = game.last[i] ? game.last[i].map(v => FACE[v]).join('') : '－'; // 第27弾：サイコロの絵だけ（数字なし）
+      last.querySelector('b').innerHTML = game.last[i] ? game.last[i].map(die).join('') : '－'; // 第27弾：サイコロの絵だけ（数字なし）
       last.classList.toggle('none', !game.last[i]);
       paintMonFace(f.querySelector('.f-mon'), game.mon[i]);
     }
@@ -208,10 +213,10 @@
     if (confirmed) {
       // 確認状態：「○と○と○を読み取った！」と目だけを出す（役名・ダメージは攻撃演出まで取っておく）
       const read = confirmed.dice.map(d => d.value);
-      const promoted = confirmed.dice.some(d => d.promoted);
       box.classList.remove('bad'); box.classList.add('confirm');
-      main.innerHTML = `<span class="ask-dice">${confirmed.dice.map(d => FACE[d.value] + (d.promoted ? '<sup class="pm" title="目の数が安定したので確定">⏱</sup>' : '') + (d.manual ? '<sup class="pm" title="目の数ボタンで決めた">👆</sup>' : '')).join(' ')}</span><span class="ask">${R.readText(read)}</span>`;
-      calc.textContent = promoted ? '⏱＝目の数で決めた目（違っていたら「再読み取り」）' : '';
+      // 第29弾：1行で「⚀⚁⚂ を読み取った！」（数字と⏱は出さない）
+      main.innerHTML = `<span class="ask-line"><span class="ask-dice">${confirmed.dice.map(d => die(d.value) + (d.manual ? '<sup class="pm" title="目の数ボタンで決めた">👆</sup>' : '')).join('')}</span><span class="ask">を読み取った！</span></span>`;
+      calc.textContent = '';
       hints.hidden = true;
       $('btn-ok').disabled = game.busy || game.over;
       $('chips').hidden = true;
@@ -221,7 +226,7 @@
     const cur = held ? held.reading : still ? still.reading : stable;
     const j = still && !cur ? { ok: false, reason: '📸 読み取り中…', wait: true } : judge(cur);
     const read = cur ? cur.dice.map(d => d.value) : [];
-    const shown = read.map(v => FACE[v] + v).join('　') + (cur && cur.unknown.length ? '　？' : '');
+    const shown = read.map(die).join('') + (cur && cur.unknown.length ? '　？' : '');
     box.classList.add('bad');
     if (still && still.shaky) {
       main.textContent = '📸 ぶれたかもしれません';
@@ -352,7 +357,7 @@
         $('show-0').hidden = true; $('show-ci').hidden = true; s1.hidden = true; s2.hidden = false;
         // 第28弾：上の吹き出しは「🔵 モンスターの攻撃！」（プレイヤー名なし）。サイコロの間に＋
         $('show-who').textContent = res.bousou ? `${ICON[t]} ${sm.name}で天丼！` : `${ICON[t]} ${sm.name}の攻撃！`;
-        $('show-dice').innerHTML = dice.map(v => `<span>${FACE[v]}<small>${v}</small></span>`).join('<i class="plus">＋</i>');
+        $('show-dice').innerHTML = dice.map(v => `<span>${die(v)}<small>${v}</small></span>`).join('<i class="plus">＋</i>');
         const dmg = $('show-dmg');
         dmg.className = 'show-dmg burst-wrap size-' + fx.size; // ダメージはバースト（ぎざぎざの吹き出し）の上に
         dmg.innerHTML = '<span class="burst-bg" aria-hidden="true"></span><span class="burst-txt"></span>';
@@ -726,11 +731,11 @@
     for (const p of r.ignored) circle(p, 'rgba(170,176,186,.85)', lw);
     octx.font = `bold ${Math.round(18 * dpr)}px sans-serif`; octx.textBaseline = 'top';
     for (const d of r.dice) {
-      if (d.promoted) { // 安定昇格：並びは確かめていないので点線の枠＋⏱の印
+      if (d.promoted) { // 安定昇格：並びは確かめていないので点線の枠（第29弾：⏱の印はなし）
         const [x, y, w, h] = d.box;
         octx.setLineDash([8 * dpr, 6 * dpr]); octx.strokeStyle = '#2ee66b'; octx.lineWidth = lw; octx.strokeRect(x * k, y * k, w * k, h * k); octx.setLineDash([]);
         for (const p of d.pips) circle(p, '#2ee66b', lw * 1.4);
-        label(d.value + '⏱', (x + w / 2) * k, y * k - 26 * dpr, '#2ee66b', dpr);
+        label(String(d.value), (x + w / 2) * k, y * k - 26 * dpr, '#2ee66b', dpr);
         continue;
       }
       octx.beginPath();
@@ -1029,6 +1034,8 @@
   $('menu-zukan').onclick = () => { closeModal('dlg-menu'); openZukan(); };
   $('zukan-close').onclick = () => { closeModal('dlg-zukan'); renderStart(); };
   $('zd-close').onclick = () => closeModal('dlg-zukan-detail');
+  // 第29弾：上の枠のモンスターの顔をタップすると図鑑のポップアップ
+  for (let i = 0; i < 2; i++) $('f-' + i).querySelector('.f-mon').onclick = () => { const m = game.mon[i]; if (m) openZukanDetail(m.key, mode); };
   $('btn-again').onclick = newGame;
   $('btn-top').onclick = () => show('screen-start');
   // 遊び方：1枚絵2枚（あそびかた／やくいちらん）をタブで切り替え。開くたびに「あそびかた」から

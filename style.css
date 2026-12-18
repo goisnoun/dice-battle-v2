@@ -102,7 +102,7 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .hp { font-size: 20px; font-weight: 900; color: var(--ink); }
 .f-row { display: flex; align-items: center; gap: 8px; min-height: 48px; }
 .last { flex: 1; min-width: 0; text-align: center; line-height: 1; }
-.last b { color: var(--ink); font-size: clamp(36px, 10.5vw, 72px); letter-spacing: 0; white-space: nowrap; font-weight: 400; }
+.last b { color: var(--ink); font-size: clamp(28px, 8vw, 56px); letter-spacing: 0; white-space: nowrap; font-weight: 400; }
 .last.none b { font-size: 20px; color: var(--sub); }
 .f-mon { flex: 0 0 auto; position: relative; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; display: none; align-items: center; justify-content: center;
   background: #fff; border: 3px solid var(--ink); box-shadow: 0 0 0 2px #fff, 2px 2px 0 2px var(--ink); font-weight: 900; font-size: 20px; color: var(--ink); }
@@ -157,8 +157,17 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .read.bad .read-main { color: var(--warn); }
 /* 確認状態：「⚄5 と ⚂3　合ってますか？」を大きく */
 .read.confirm { background: #e6f9e9; border-color: var(--ink); box-shadow: 4px 4px 0 var(--ok); }
-.ask-dice { display: inline-block; font-size: 34px; font-weight: 900; letter-spacing: 1px; margin-right: 12px; }
-.ask { display: block; font-size: 22px; font-weight: 900; color: #0d6b2f; }
+.ask-dice { display: inline-flex; gap: 4px; font-size: 34px; font-weight: 900; margin-right: 10px; vertical-align: middle; }
+.ask { display: inline; font-size: 22px; font-weight: 900; color: #0d6b2f; vertical-align: middle; }
+.ask-line { display: flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; }
+/* 第29弾：サイコロの絵（SVG・1の目は赤） */
+.die { width: 1em; height: 1em; display: inline-block; vertical-align: -.15em; flex: 0 0 auto; }
+.last b { display: inline-flex; gap: .12em; justify-content: center; }
+.read-main .dice { display: inline-flex; gap: 3px; vertical-align: middle; }
+#show-dice span { background: none; border: 0; box-shadow: none; padding: 0; gap: 2px; }
+.show-dice span .die { filter: drop-shadow(5px 5px 0 var(--ink)); }
+.show-dice small { color: #fff; text-shadow: var(--outline), 2px 2px 0 var(--ink); }
+.f-mon.on { cursor: pointer; }
 .pm { font-size: .45em; vertical-align: super; margin-left: 2px; }  /* 安定昇格の印 */
 .hints { margin: 2px 0 0; padding-left: 18px; font-size: 13px; color: var(--sub); line-height: 1.45; }
 .buttons { display: flex; gap: 10px; }
@@ -418,8 +427,6 @@ body.turn-blue .vs-page::after, body.turn-red .vs-page::after { transform: scale
 .show-dmg.play { animation-fill-mode: forwards; }
 /* 第28弾：役なし（目がないとき）のダメージも、ほかと同じぎざぎざの吹き出し。色は灰色 */
 .show.y-none .show-dmg .burst-bg::before { background: radial-gradient(circle at 50% 45%, #ffffff 0 30%, #c9cad0 70%); }
-.show.y-none .show-dmg .burst-txt { -webkit-text-fill-color: #5b5c66; text-shadow: 3px 0 0 #fff, -3px 0 0 #fff, 0 3px 0 #fff, 0 -3px 0 #fff, 4px 4px 0 var(--ink); }
-.show.y-none .show-dmg small { -webkit-text-fill-color: #5b5c66; }
 .show-hp { width: min(520px, 90%); display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-weight: 900; background: #fff; border: 3px solid var(--ink); border-radius: 14px; padding: 6px 12px; box-shadow: 4px 4px 0 var(--ink); }
 .hpbar.big { height: 20px; margin: 0; }
 #show-hp-fill { transition: none; }
