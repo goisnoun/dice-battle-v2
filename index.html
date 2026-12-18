@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -29,7 +29,7 @@
 <section id="screen-start" class="screen">
   <div class="start-box">
     <!-- 第22弾：ロゴは画像（assets/ui/logo.png）。説明は吹き出し -->
-    <div class="logo"><h1><img src="assets/ui/logo.png?v=30" alt="チンチロモンスター" width="600" height="565"></h1></div>
+    <div class="logo"><h1><img src="assets/ui/logo.png?v=31" alt="チンチロモンスター" width="600" height="565"></h1></div>
     <p class="lead bubble">お椀でサイコロ3個を振って、出た役でチンチロモンスターを召喚して戦おう！</p>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
     <!-- モード切替：おとなモードを解放（タイトル画面のコナミコマンド）するまでは出さない -->
@@ -71,7 +71,7 @@
     <div id="still-tag" class="still-tag" hidden>⏸ 止めた画像：サイコロの真ん中をタップすると場所を教えられます（3個まで）</div>
     <button id="btn-clear-taps" class="chip chip-left" hidden>📍 タップを消す</button>
     <div id="stage-msg" class="stage-msg" hidden></div>
-    <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次の人が「振った！」を押すと再開します</small></div>
+    <div id="stage-pause" class="stage-pause" hidden>⏸ 攻撃中…<br><small>読み取りはお休み中。次の人が「振ったらタップ」を押すと再開します</small></div>
     <div class="stage-top"><span id="stage-ask" class="stage-ask">📷 お椀のサイコロ3個を映してね</span><button id="btn-debug" class="chip" title="読み取りの表示を切り替え">表示:ON</button></div>
   </div>
 
@@ -135,14 +135,12 @@
 
   <!-- ターン開始バナー（全画面）：カメラ映像を隠し、認識を止める。振り終わったら「振った！」 -->
   <div id="banner" class="banner" hidden>
+    <!-- 第25弾：上にカメラ画面と同じステータス（HP・前の目・モンスター）を出したまま、どの目を出すか考えられるように。文字は名前・吹き出し・ボタンだけ -->
     <div class="vs" aria-hidden="true"></div>
     <button id="banner-menu" class="btn icon banner-menu" title="メニュー">☰</button>
     <div class="banner-who" id="banner-who"></div>
-    <div class="banner-msg" id="banner-msg"></div>
-    <div class="banner-prev" id="banner-prev" hidden></div>
-    <div class="banner-sub">サイコロを取る・振るあいだは読み取りをお休みしています</div>
-    <button id="btn-rolled" class="btn big banner-btn">🎲 振った！</button>
-    <div class="banner-hp" id="banner-hp"></div>
+    <p class="banner-msg bubble" id="banner-msg">サイコロを振って出た目を撮影して<br>チロモンを召喚せよ！</p>
+    <button id="btn-rolled" class="btn big banner-btn">🎲 振ったらタップ</button>
   </div>
 
   <!-- 1回休み（ヒフミで眠った／ションベン）：休む人のバナーは出さず、これを挟んで同じ人のターン開始バナーへ -->
@@ -271,8 +269,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=30"></script>
-<script src="vision.js?v=30"></script>
-<script src="app.js?v=30"></script>
+<script src="rules.js?v=31"></script>
+<script src="vision.js?v=31"></script>
+<script src="app.js?v=31"></script>
 </body>
 </html>

@@ -56,7 +56,13 @@
   let zukan = R.zukanList(store.get('chinchiro.zukan', [])).filter(x => x.registered).map(x => x.key);
 
   /* ---------- 画面切り替え ---------- */
+  // 第25弾：バトル中の背景は、いまのターンの人の色1色（青＝左半分を、赤＝右半分を鏡に映して全面に）。タイトル・結果は左右分けのまま
+  function turnBg(t) {
+    document.body.classList.toggle('turn-blue', t === 0);
+    document.body.classList.toggle('turn-red', t === 1);
+  }
   function show(id) {
+    if (id !== 'screen-battle') turnBg(-1);
     for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
     endShow(); endRoulette(); $('banner').hidden = true; $('skipnote').hidden = true;
     if (id === 'screen-start') renderStart();
@@ -90,18 +96,13 @@
     stopReading('banner');
     const t = game.turn, foe = 1 - t, b = $('banner');
     b.className = 'banner' + (t === 1 ? ' foe' : '');
-    $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}（${PLAYERS[t].sub}）のターン`;
-    $('banner-msg').textContent = R.bannerText(t);
-    $('banner-hp').textContent = `HP　${PLAYERS[0].short} ${Math.max(0, game.hp[0])} ／ ${PLAYERS[1].short} ${Math.max(0, game.hp[1])}` +
-      (game.mon[foe] ? `　（${NAMES[foe]}の${game.mon[foe].name}が待ちかまえている）` : '');
-    const prev = game.last[foe]; // 出目越え・天丼の目安：相手が直前のターンに出した目
-    const first = !game.turns && t === 0 && rlTopic; // 最初のターン：ルーレットのお題を思い出せるように
-    $('banner-prev').hidden = !prev && !first;
-    $('banner-prev').textContent = first ? `🎯 ルーレットの結果：『${rlTopic}』がブルーファースト（先攻）！` : prev ? `${ICON[foe]} ${PLAYERS[foe].short}の前の目：${prev.map(v => FACE[v]).join('')}（${prev.join('・')}）　${R.atodashiText(PLAYERS[foe].short, prev)}　同じ3つの目だと天丼…！` : '';
+    $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}のターン`;
+    b.style.setProperty('--status-h', Math.round(document.querySelector('#screen-battle .status').getBoundingClientRect().bottom) + 'px');
     b.hidden = false;
+    turnBg(t);
     $('turn').classList.toggle('foe', t === 1);
     $('turn').innerHTML = `${ICON[t]} ${NAMES[t]}のターン：サイコロを振ったら「振った！」`;
-    $('btn-rolled').textContent = '🎲 振った！';
+    $('btn-rolled').textContent = '🎲 振ったらタップ';
     renderStatus(); renderRead();
     setTimeout(() => { if (!b.hidden) $('btn-rolled').focus(); }, 0);
   }
@@ -115,6 +116,7 @@
     phase = 'reading';
     lockUntil = performance.now() + 1200;
     const t = game.turn;
+    turnBg(t);
     const el = $('turn');
     el.classList.toggle('foe', t === 1);
     const prev = game.last[1 - t];
@@ -147,7 +149,7 @@
 
   /* ---------- 読み取り結果の表示 ---------- */
   function judge(r) { // 攻撃できるか、できないならその理由
-    if (phase === 'banner') return { ok: false, reason: 'サイコロを振ったら「🎲 振った！」を押してね', wait: true };
+    if (phase === 'banner') return { ok: false, reason: 'サイコロを振ったら「🎲 振ったらタップ」を押してね', wait: true };
     if (!r) return { ok: false, reason: '読み取り中…（サイコロを映してね）', wait: true };
     const n = r.dice.length;
     if (r.unknown.length) return { ok: false, reason: r.unknown.some(u => u.multi) ? 'くっついて見える所があります（オレンジの「？×2」）' : r.unknown.some(u => u.edge) ? '画面のはしで切れているサイコロがあります' : '読めない目があります（オレンジの「？」）' };
