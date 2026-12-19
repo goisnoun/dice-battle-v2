@@ -156,9 +156,10 @@
         14: [.36, .52, .36], 15: [.48, .30, .32], 16: [.50, .36, .22], 17: [.50, .50, .55], 18: [.44, .52, .30], 19: [.51, .42, .50] } },
     kinder: { dir: ART_DIR, style: 'sticker', file: m => `${m.id}_kids.png` }, // 予備：第13弾のシール絵（いまはどのモードでも使っていない。幼稚園モード用の候補）
     // おとな版：512×512 WebP・背景つきのコマ絵（透過なし）。ファイル名は届いたまま。番号は MONSTERS の no
-    adult: { dir: ART_DIR + 'adult/', style: 'panel', ver: 1,
-      file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.webp`,
-      face: { 1: [.68, .33, .20], 2: [.27, .52, .12], 3: [.49, .40, .14], 4: [.67, .50, .22], 5: [.63, .38, .20], 6: [.64, .40, .20], 7: [.61, .38, .16],
+    // ver2＝02 ニヤニヤドン・03 サンサンバード差し替え（2026-12-19。届いたのが JPEG なので、この2枚だけ 512×512 の .jpg）
+    adult: { dir: ART_DIR + 'adult/', style: 'panel', ver: 2,
+      file: m => `adult_${String(m.no).padStart(2, '0')}_${ADULT_NAMES[m.no - 1]}.${ADULT_JPG.includes(m.no) ? 'jpg' : 'webp'}`,
+      face: { 1: [.68, .33, .20], 2: [.64, .45, .24], 3: [.42, .40, .17], 4: [.67, .50, .22], 5: [.63, .38, .20], 6: [.64, .40, .20], 7: [.61, .38, .16],
         8: [.62, .36, .22], 9: [.66, .30, .20], 10: [.65, .36, .25], 11: [.68, .53, .16], 12: [.36, .37, .18], 13: [.55, .30, .20],
         14: [.62, .62, .15], 15: [.69, .32, .18], 16: [.69, .46, .15], 17: [.68, .40, .25], 18: [.62, .38, .20], 19: [.55, .45, .22] } }
   };
@@ -166,6 +167,7 @@
     'yoishoman', 'gomasurinu', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 12（gomasurine）
   const ADULT_NAMES = ['gochigod', 'niyanyadon', 'sansanbird', 'danmarin', 'bokogo', 'rokurock', 'jimanda', 'nanpanda', 'dajarex', 'mitsumetiger',
     'yoishoman', 'gomasurine', 'betabeta', 'suyasuyan', 'karaoken', 'timelizard', 'koedekka', 'muchaburin', 'kuraikurai']; // ID と違うのは 2（niyaniyadon）と 7（jimander）。12 は ID と同じ gomasurine
+  const ADULT_JPG = [2, 3];
   const artSet = m => ART_SETS[MODE_SPEC[mode(m)].art];
   const artPath = (mon, m) => { const a = artSet(m); return a.dir + a.file(mon) + (a.ver ? '?v=' + a.ver : ''); }; // mon は MONSTERS の1体
   const artStyle = m => artSet(m).style;
