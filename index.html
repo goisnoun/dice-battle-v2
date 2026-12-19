@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=43">
+<link rel="stylesheet" href="style.css?v=44">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -48,13 +48,13 @@
     <div class="fighter" id="f-0">
       <div class="f-top"><span class="f-name" aria-label="ブルーファースト">🔵<span class="f-wins" aria-label="勝ち数"></span></span><span class="f-hp"><small>HP</small><span class="hp">100</span></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b></span></div>
+      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b><small class="last-sum"></small></span></div>
       <div class="pop" hidden></div>
     </div>
     <div class="fighter" id="f-1">
       <div class="f-top"><span class="f-name" aria-label="レッドセカンド">🔴<span class="f-wins" aria-label="勝ち数"></span></span><span class="f-hp"><small>HP</small><span class="hp">100</span></span></div>
       <div class="hpbar"><div class="hpfill"></div></div>
-      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b></span></div>
+      <div class="f-row"><span class="f-mon" aria-label="召喚中のモンスター"></span><span class="last" aria-label="前の目"><b>－</b><small class="last-sum"></small></span></div>
       <div class="pop" hidden></div>
     </div>
   </header>
@@ -247,8 +247,8 @@
       <button data-tab="howto" role="tab" class="on" aria-selected="true">あそびかた</button>
       <button data-tab="yaku" role="tab" aria-selected="false">やくいちらん</button>
     </div>
-    <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.jpg?v=43" width="1080" height="1920" alt="あそびかた：1. せんこう・こうこうをきめる（ブルーがせんこう、レッドがこうこう）　2. さいころをふって かめらでよむ（おわんにさいころ3つ。ふって、スマホをかざそう）　3. 出た目でダメージ（役だとさらに効果あり。くわしくはやくいちらんへ）　4. かめらをわたして こうたい（こうこうもさいころをふって攻撃）　5. さきにHPが0になった方が負け（ずかんにモンスターがふえていくよ）　さきに2ラウンドとったほうがバトルしょうり">
-    <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.jpg?v=43" width="1080" height="1920" hidden alt="やくいちらん：ピンゾロ そくしょうり！／ゾロ目 ダメージ3ばい／シゴロ ダメージ2ばい。あいて1回休み／目あり（ペア＋のこりの目）×2がダメージ／役なし 出た目の合計がダメージ／ヒフミ 自分が1回休み／ションベン 2つだけ読めたとき。次は自分が休み／くらべっこルール：出目越え 相手の目より大きいと追加ダメージ（ターン数によりあがる）／天丼 あいてとまったく同じ目だとダメージが自分に！">
+    <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.jpg?v=44" width="1080" height="1920" alt="あそびかた：1. せんこう・こうこうをきめる（ブルーがせんこう、レッドがこうこう）　2. さいころをふって かめらでよむ（おわんにさいころ3つ。ふって、スマホをかざそう）　3. 出た目でダメージ（役だとさらに効果あり。くわしくはやくいちらんへ）　4. かめらをわたして こうたい（こうこうもさいころをふって攻撃）　5. さきにHPが0になった方が負け（ずかんにモンスターがふえていくよ）　さきに2ラウンドとったほうがバトルしょうり">
+    <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.jpg?v=44" width="1080" height="1920" hidden alt="やくいちらん：ピンゾロ そくしょうり！／ゾロ目 ダメージ3ばい／シゴロ ダメージ2ばい。あいて1回休み／目あり（ペア＋のこりの目）×2がダメージ／役なし 出た目の合計がダメージ／ヒフミ 自分が1回休み／ションベン 2つだけ読めたとき。次は自分が休み／くらべっこルール：出目越え 相手の目より大きいと追加ダメージ（ターン数によりあがる）／天丼 あいてとまったく同じ目だとダメージが自分に！">
     <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。おとなモードが解放されていると、スタート画面で「キッズ／おとな」を選べます。モードでモンスターの絵と説明文が変わります（図鑑の出会った記録はどちらのモードでも共通）。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
@@ -272,8 +272,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=43"></script>
-<script src="vision.js?v=43"></script>
-<script src="app.js?v=43"></script>
+<script src="rules.js?v=44"></script>
+<script src="vision.js?v=44"></script>
+<script src="app.js?v=44"></script>
 </body>
 </html>

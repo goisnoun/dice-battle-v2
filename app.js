@@ -116,7 +116,8 @@
     const prev = game.last[1 - t], ato = $('banner-ato');
     ato.hidden = !prev;
     // 第34弾：比べる相手の目はステータスの「前の目」で見えるので、ここは何ターン目といまのボーナスだけ
-    if (prev) ato.innerHTML = `<span>${game.turns + 1}ターン目</span> 出目越えボーナス <em>＋${R.atodashiBonus(game.turns + 1)}</em>`;
+    // 第35弾：2行で「○ターン目／○○を超えるとボーナスダメージ ＋○」。点滅して目立たせる
+    if (prev) ato.innerHTML = `<span class="ato-turn">${game.turns + 1}ターン目</span><span class="ato-line"><b>${prev.reduce((x, y) => x + y, 0)}</b>を超えるとボーナスダメージ <em>＋${R.atodashiBonus(game.turns + 1)}</em></span>`;
     setBanner(true);
     turnBg(t);
     $('turn').classList.toggle('foe', t === 1);
@@ -158,6 +159,7 @@
       const last = f.querySelector('.last');
       last.querySelector('b').innerHTML = game.last[i] ? game.last[i].map(die).join('') : '－'; // 第27弾：サイコロの絵だけ（数字なし）
       last.classList.toggle('none', !game.last[i]);
+      last.querySelector('.last-sum').textContent = game.last[i] ? `合計 ${game.last[i].reduce((x, y) => x + y, 0)}` : ''; // 第35弾：出目越えで比べる合計をひと目で
       paintMonFace(f.querySelector('.f-mon'), game.mon[i]);
     }
   }

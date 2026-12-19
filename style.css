@@ -176,7 +176,7 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 /* 確認：「チロモン召喚！」は横長の大きいメイン、「再読み取り」は小さめ */
 .buttons .btn.summon { flex: 3 1 auto; font-size: 22px; padding: 16px 12px; font-weight: 900; letter-spacing: 1px; }
 .buttons .btn.summon:not(:disabled) { background: linear-gradient(180deg, #ffc21a, var(--pop)); color: #fff; text-shadow: var(--outline), 3px 3px 0 var(--ink); }
-#btn-reread { display: none !important; } /* 第33弾：再読み取りボタンは一旦かくす（機能は残す） */
+#chips { display: none !important; } /* 第35弾：読み取りがうまくいかないときの「1〜6」の目の数ボタンは一旦かくす（仕組みは残す）。再読み取りボタンは復活 */
 .buttons .btn.reread { flex: 0 1 auto; font-size: 14px; padding: 10px 12px; white-space: nowrap; }
 #btn-input { font-size: 15px; padding: 8px 10px; }
 
@@ -567,8 +567,18 @@ body.mode-adult .art:not(.has-img) { border-style: dotted; border-radius: 18px 1
 body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adult.jpg?v=39"); filter: none; }
 
 /* 第33弾：ターンのページに、いまの出目越えボーナス（何ターン目か×3）を出す */
-.banner-ato { margin: 0; padding: 8px 18px; border: 3px solid var(--ink); border-radius: 999px; background: #fff3b0; color: var(--ink); font-weight: 900;
+.banner-ato { margin: 0; padding: 8px 22px; border: 3px solid var(--ink); border-radius: 22px; background: #fff3b0; color: var(--ink); font-weight: 900;
   font-size: clamp(15px, 3.6vw, 26px); line-height: 1.3; white-space: nowrap; box-shadow: 4px 4px 0 var(--ink); transform: rotate(1deg); }
-.banner-ato span { font-size: .75em; color: var(--sub); margin-right: .3em; }
+.banner-ato { animation: ato-blink 1s ease-in-out infinite; }
+.banner-ato span { display: block; }
+.banner-ato .ato-turn { font-size: .8em; color: var(--sub); }
+@keyframes ato-blink { 0%, 100% { background: #fff3b0; transform: rotate(1deg) scale(1); } 50% { background: #ffd23f; transform: rotate(1deg) scale(1.06); box-shadow: 4px 4px 0 var(--ink), 0 0 0 6px rgba(255, 210, 63, .55); } }
+@media (prefers-reduced-motion: reduce) { .banner-ato { animation: none; } }
 .banner-ato b { font-size: 1.25em; margin: 0 .1em; }
 .banner-ato em { font-style: normal; color: #e0262c; font-size: 1.2em; }
+
+/* 第35弾：ステータスの前の目は等間隔に並べ、下に合計を出す */
+.last { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+.last b { display: flex; justify-content: space-evenly; gap: 0; width: 100%; }
+.last-sum { font-size: 13px; font-weight: 900; color: var(--ink); line-height: 1.1; }
+.last-sum:empty { display: none; }
