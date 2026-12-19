@@ -72,6 +72,9 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 @media (max-height: 560px) { .start-box { gap: 7px; } #screen-start .lead { display: none; } .logo img { width: min(300px, 60vh); } #screen-start .btn { padding: 6px 12px; font-size: 15px; } #screen-start .btn.big { padding: 8px 14px; font-size: 17px; } }
 @media (max-height: 560px) and (orientation: landscape) { .start-box { display: grid; grid-template-columns: 1fr 1fr; width: min(760px, 100%); align-items: center; } .start-box .logo { grid-row: span 6; } }
 .result-box { padding: 22px 18px; }
+.win-art { display: block; width: auto; height: min(52vh, 600px); max-width: 100%; margin: -6px auto 0; object-fit: contain; filter: drop-shadow(6px 8px 0 rgba(23, 22, 29, .35)); animation: rise .5s ease-out; } /* 第37弾 */
+.win-big[hidden], .win-art[hidden] { display: none; }
+@media (max-height: 560px) { .win-art { height: 40vh; } }
 .result-box h1 { font-size: clamp(30px, 7vw, 48px); font-weight: 900; color: #fff; text-shadow: var(--outline), 6px 6px 0 var(--ink); }
 #screen-result .lead { text-align: center; }
 
@@ -518,7 +521,7 @@ body.turn-blue .vs-page::after, body.turn-red .vs-page::after { transform: scale
 @keyframes reel { from { transform: translateY(-60%); opacity: .2; } to { transform: none; opacity: 1; } }
 .roulette.stopped .rl-reel { background: #fff7cc; }
 .roulette.stopped .rl-text.play { animation: rlstop .3s cubic-bezier(.2,1.6,.4,1); }
-@keyframes rlstop { from { transform: scale(1.35); } to { transform: none; } }
+@keyframes rlstop { from { transform: scale(1.12); } to { transform: none; } } /* 第37弾：1.35 だと長いお題が枠からはみ出して見えた */
 .rl-result { font-size: clamp(20px, 5vw, 34px); font-weight: 900; padding: 1.3em 2.4em; white-space: nowrap; } /* 第28弾：文字がぎざぎざの外に出ないよう余白を広く */
 .rl-result.play { animation: dmgpop .45s cubic-bezier(.2,1.6,.4,1) forwards; }
 .rl-result small { font-size: .62em; }

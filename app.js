@@ -601,6 +601,13 @@
       return;
     }
     $('screen-result').className = 'screen win-' + GA_P[winner];
+    // 第37弾：WIN画面のキャラクター（ブルーは男の子、レッドは女の子。キッズ／おとなで絵が変わる）。読めなければ文字の「WIN!」のまま
+    const wa = $('win-art'), wsrc = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=1`;
+    wa.hidden = true; $('win-big').hidden = false;
+    wa.onload = () => { wa.hidden = false; $('win-big').hidden = true; };
+    wa.onerror = () => { wa.hidden = true; $('win-big').hidden = false; };
+    wa.alt = `WIN! ${NAMES[winner]}`;
+    wa.src = wsrc;
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
     $('result-text').textContent = how;
     $('result-text').hidden = !how;
@@ -928,6 +935,16 @@
   // タップでスキップ：回っている間なら結果へ、結果が出ていればすぐバトルへ。お題は表の中から等しい確率（R.pickRoulette）
   const RL_SPIN = 1100;
   let rlTopic = null, rl = null;
+  // 第37弾：お題と結果の文字が長くて枠（画面）からはみ出すときは、収まるまで文字を小さくする
+  function fitRl() {
+    const t = $('rl-text'), reel = t.parentElement;
+    t.style.fontSize = '';
+    for (let s = 1; s > .5 && t.scrollWidth > reel.clientWidth - 36; s -= .05) t.style.fontSize = s.toFixed(2) + 'em';
+    const r = $('rl-result'), box = $('roulette');
+    if (r.hidden) return;
+    r.style.fontSize = '';
+    for (let i = 0; i < 12 && r.offsetWidth > box.clientWidth * .96; i++) r.style.fontSize = (parseFloat(getComputedStyle(r).fontSize) * .92).toFixed(1) + 'px';
+  }
   function runRoulette(done) {
     endRoulette();
     const final = R.pickRoulette(Math.random(), rlTopic), box = $('roulette'), el = $('rl-text');
@@ -939,7 +956,7 @@
       const el2 = performance.now() - t0, k = el2 / RL_SPIN;
       if (k >= 1) return rlStop(me);
       el.textContent = R.ROULETTE[Math.floor(Math.random() * R.ROULETTE.length)];
-      replay(el);
+      fitRl(); replay(el);
       me.timer = setTimeout(tick, Math.min(45 + 170 * k * k, RL_SPIN - el2)); // 止まる時刻はこえない
     };
     tick();
@@ -947,9 +964,9 @@
   function rlStop(me) { // 止まった：お題と「この人がブルーファースト（先攻）！」のバースト
     clearTimeout(me.timer);
     me.stage = 'result'; rlTopic = me.final;
-    $('rl-text').textContent = me.final; replay($('rl-text'));
+    $('rl-text').textContent = me.final; fitRl(); replay($('rl-text'));
     $('roulette').classList.add('stopped');
-    $('rl-result').hidden = false; replay($('rl-result'));
+    $('rl-result').hidden = false; fitRl(); replay($('rl-result'));
     track('roulette_shown', { topic: me.final, skipped: me.skipped });
     me.shownAt = performance.now(); // 第26弾：結果は自動で進めず、タップで次へ（出た瞬間に消えてわかりにくかった）
     $('rl-skip').textContent = 'タップで次へ ▶';

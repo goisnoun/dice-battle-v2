@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=46">
+<link rel="stylesheet" href="style.css?v=47">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -165,7 +165,8 @@
 <!-- ===== 勝敗画面 ===== -->
 <section id="screen-result" class="screen" hidden>
   <div class="start-box panel-c result-box">
-    <div class="win-big" aria-hidden="true">WIN!</div>
+    <div class="win-big" id="win-big" aria-hidden="true">WIN!</div>
+    <img id="win-art" class="win-art" alt="" hidden>
     <h1 id="result-title">勝利！</h1>
     <p id="result-text" class="lead"></p>
     <button id="btn-again" class="btn big primary">🔁 もう一度</button>
@@ -272,8 +273,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=46"></script>
-<script src="vision.js?v=46"></script>
-<script src="app.js?v=46"></script>
+<script src="rules.js?v=47"></script>
+<script src="vision.js?v=47"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
