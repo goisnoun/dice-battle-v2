@@ -573,6 +573,15 @@
     return f;
   }
 
+  // WINのキャラクターの絵（ブルーは男の子、レッドは女の子。キッズ／おとなで絵が変わる）。読めたら出して fallback（文字の WIN!）を隠す
+  function winArt(img, fallback, winner) {
+    img.hidden = true; if (fallback) fallback.hidden = false;
+    img.onload = () => { img.hidden = false; if (fallback) fallback.hidden = true; };
+    img.onerror = () => { img.hidden = true; if (fallback) fallback.hidden = false; };
+    img.alt = `WIN! ${NAMES[winner]}`;
+    img.src = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=1`;
+  }
+
   // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（勝った人が先攻）
   function finish(winner) {
     game.over = true;
@@ -583,7 +592,7 @@
     // atodashi_bonus / bousou：決着の攻撃が出目越えつきだったか／天丼（自滅）だったか（パラメータ名は旧名のまま）。*_count はそのラウンドの回数
     track('battle_result', { winner: GA_P[winner], turns: game.turns, instant_win: instant, round: game.round, match_over: matchOver, wins_blue: game.wins[0], wins_red: game.wins[1],
       atodashi_bonus: game.lastAtodashi, bousou: game.lastBousou, atodashi_count: game.atodashi, bousou_count: game.bousou, shonben_count: game.shonben, skip_count: game.skips, hp_blue: Math.max(0, game.hp[0]), hp_red: Math.max(0, game.hp[1]) });
-    const how = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、一撃必殺！　` : '') +
+    const how = (instant ? `ピンゾロで${game.mon[winner].name}を召喚、\n一撃必殺！　` : '') +
       (game.lastBousou ? `${NAMES[1 - winner]}の${game.mon[1 - winner].name}で天丼、自滅…！　` : '');
     renderStatus();
     if (!matchOver) {
@@ -591,6 +600,7 @@
       rn.className = 'skipnote roundnote ' + (winner === 0 ? 'win-blue' : 'win-red');
       // 第27弾：「ラウンド○　ブルー 0 − 0 レッド」は出さない（勝ち数は上のステータスの★）
       rn.style.setProperty('--status-h', Math.round(document.querySelector('#screen-battle .status').getBoundingClientRect().bottom) + 'px');
+      winArt($('round-art'), null, winner); // 第38弾：ラウンドの勝ちにもWINのキャラクター
       $('round-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
       $('round-msg').textContent = how;
       $('round-msg').hidden = !how;
@@ -602,12 +612,7 @@
     }
     $('screen-result').className = 'screen win-' + GA_P[winner];
     // 第37弾：WIN画面のキャラクター（ブルーは男の子、レッドは女の子。キッズ／おとなで絵が変わる）。読めなければ文字の「WIN!」のまま
-    const wa = $('win-art'), wsrc = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=1`;
-    wa.hidden = true; $('win-big').hidden = false;
-    wa.onload = () => { wa.hidden = false; $('win-big').hidden = true; };
-    wa.onerror = () => { wa.hidden = true; $('win-big').hidden = false; };
-    wa.alt = `WIN! ${NAMES[winner]}`;
-    wa.src = wsrc;
+    winArt($('win-art'), $('win-big'), winner);
     $('result-title').textContent = `${ICON[winner]} ${NAMES[winner]}の勝ち！`;
     $('result-text').textContent = how;
     $('result-text').hidden = !how;

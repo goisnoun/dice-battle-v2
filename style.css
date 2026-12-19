@@ -585,3 +585,8 @@ body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adul
 .last b { display: flex; justify-content: space-evenly; gap: 0; width: 100%; }
 .last-sum { font-size: 13px; font-weight: 900; color: var(--ink); line-height: 1.1; }
 .last-sum:empty { display: none; }
+
+/* 第38弾：ラウンドの勝ちにもWINのキャラクター。決着のひとことは「一撃必殺！」の前で改行（\n） */
+.roundnote .round-art { height: min(40vh, 460px); margin: 0 auto -4px; }
+#round-msg, #result-text { white-space: pre-line; }
+@media (max-height: 560px) { .roundnote .round-art { height: 30vh; } }
