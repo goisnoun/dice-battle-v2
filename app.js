@@ -112,6 +112,10 @@
     const t = game.turn, b = $('banner');
     b.className = 'banner' + (t === 1 ? ' foe' : '');
     $('banner-who').textContent = `${ICON[t]} ${NAMES[t]}のターン`;
+    // 第33弾：出目越えのボーナスはターンが進むほど大きくなる（何ターン目か×3）。相手の前の目があるときだけ、いまのボーナスを大きく出す
+    const prev = game.last[1 - t], ato = $('banner-ato');
+    ato.hidden = !prev;
+    if (prev) ato.innerHTML = `<span>${game.turns + 1}ターン目</span> 合計<b>${prev.reduce((x, y) => x + y, 0)}</b>をこえたら <em>出目越え＋${R.atodashiBonus(game.turns + 1)}</em>`;
     setBanner(true);
     turnBg(t);
     $('turn').classList.toggle('foe', t === 1);
@@ -135,7 +139,7 @@
     el.classList.toggle('foe', t === 1);
     const prev = game.last[1 - t];
     el.innerHTML = `${ICON[t]} ${NAMES[t]}のターン：お椀のサイコロ${DICE}個を映してね` +
-      (prev ? `<br><small class="atodashi">${R.atodashiText(PLAYERS[1 - t].short, prev)}（${prev.join('・')}）</small>` : '');
+      (prev ? `<br><small class="atodashi">${R.atodashiText(PLAYERS[1 - t].short, prev, game.turns + 1)}（${prev.join('・')}）</small>` : '');
     $('stage-ask').textContent = `${ICON[t]} お椀のサイコロ${DICE}個を映してね`;
     renderStatus();
     renderRead();
@@ -293,8 +297,8 @@
     const shonben = !!(opts && opts.shonben);
     stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
     const t = game.turn, foe = 1 - t;
-    // 出目越え（合計が相手の前の合計を超えたら+3。シゴロ・ヒフミは固定で付かない）・天丼（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
-    const res = shonben ? R.resolveShonben(dice) : R.resolveAttack(dice, game.last[foe]);
+    // 出目越え（合計が相手の前の合計を超えたら +ターン数×3。ヒフミは固定で付かない）・天丼（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
+    const res = shonben ? R.resolveShonben(dice) : R.resolveAttack(dice, game.last[foe], game.turns + 1); // 第33弾：出目越えのボーナスは「何ターン目か×3」
     const sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から。ションベンは役なしの4体から1体）
     const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 天丼ならダメージは自分に
     const hit = applyDamage(game.hp[target], res);  // ピンゾロは一撃必殺：相手の残りHPをすべて削る
@@ -420,12 +424,12 @@
     else if (id === 'me') out.push(['mult', `ペア${r.yaku.pair}＋${r.yaku.me} ×2`]);
     else if (id === 'shigoro') out.push(['mult', 'シゴロ ×2']); // 第32弾：役一覧の絵に合わせて「2ばい」（4＋5＋6＝15 の2倍＝30 で、ダメージは今までと同じ）
     else if (r.yaku.fixed != null) out.push(['fixed', `${r.yaku.name} ${r.damage}ダメージ固定`]);
-    if (r.atodashi) out.push(['atodashi', `出目越え ＋${R.ATODASHI_BONUS}`]);
+    if (r.atodashi) out.push(['atodashi', `出目越え ＋${r.atodashiBonus}`]);
     if (r.bousou) out.push(['bousou', '天丼！ダメージは自分に']);
     return out;
   }
   function calcText(res) {
-    if (res.atodashi) return `${formula(res)} ＋ 出目越え${R.ATODASHI_BONUS} ＝ ${res.total}ダメージ`;
+    if (res.atodashi) return `${formula(res)} ＋ 出目越え${res.atodashiBonus} ＝ ${res.total}ダメージ`;
     if (res.bousou) return `${formula(res)}（天丼：自分が受ける）`;
     return formula(res);
   }

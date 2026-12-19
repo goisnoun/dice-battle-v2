@@ -44,20 +44,23 @@
   }
 
   /* ---------- 出目越え・天丼（相手が直前のターンに出した目 prev と比べる。第14弾で「あと出しボーナス」「暴走」から改名。内部名は atodashi / bousou のまま） ---------- */
-  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3（固定ダメージのヒフミは付かない。シゴロは第32弾から付く）
+  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +（ターン数×3）（固定ダメージのヒフミは付かない。シゴロは第32弾から付く）
   // ・天丼：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（+3は付かない）
   // ・prev が無い（先攻の最初のターン）ときはどちらも対象外。ピンゾロは一撃必殺のまま（どちらも関係なし）
+  // 第33弾：出目越えのボーナスは「そのラウンドで何ターン目か × 3」（1ターン目 +3、2ターン目 +6、5ターン目 +15…）。
+  // ターン数は実際に振った回数（1回休みで飛ばされたターンは数えない。ションベンは1ターンとして数える）。turnNo を渡さなければ 1（+3）
   const ATODASHI_BONUS = 3;
+  const atodashiBonus = turnNo => ATODASHI_BONUS * (Number.isInteger(turnNo) && turnNo >= 1 ? turnNo : 1);
   const sumOf = d => d.reduce((x, y) => x + y, 0);
   const validPrev = (prev, n) => Array.isArray(prev) && prev.length === n && prev.every(v => Number.isInteger(v) && v >= 1 && v <= 6);
   const sameDice = (a, b) => a.length === b.length && a.slice().sort().join() === b.slice().sort().join();
-  function resolveAttack(dice, prev) {
+  function resolveAttack(dice, prev, turnNo) {
     const r = calcDamage(dice), has = validPrev(prev, dice.length);
-    const out = Object.assign(r, { prev: has ? prev.slice() : null, prevSum: has ? sumOf(prev) : null, atodashi: false, bousou: false, total: r.damage });
+    const out = Object.assign(r, { prev: has ? prev.slice() : null, prevSum: has ? sumOf(prev) : null, atodashi: false, bousou: false, total: r.damage, turnNo: turnNo || 1, atodashiBonus: 0 });
     if (r.instant || !has) return out;
     out.bousou = sameDice(dice, prev);
     out.atodashi = !out.bousou && r.yaku.fixed == null && r.sum > out.prevSum;
-    if (out.atodashi) out.total = r.damage + ATODASHI_BONUS;
+    if (out.atodashi) { out.atodashiBonus = atodashiBonus(turnNo); out.total = r.damage + out.atodashiBonus; }
     return out;
   }
   /* ---------- ションベン・ターンスキップ（第12弾） ---------- */
@@ -97,8 +100,8 @@
   const SKIP_NOTE = { shigoro: '⚡ 相手をしびれさせた！相手の次のターンはお休み', sleep: '💤 眠ってしまった…次の自分のターンはお休み', shonben: '💦 ションベンの罰：次の自分のターンはお休み' };
   const SKIP_ICON = { shigoro: '⚡', sleep: '💤', shonben: '💦' };
 
-  // ターン中の表示：「レッドの前の合計：12　超えれば出目越え+3！」（前の目が無ければ空）
-  const atodashiText = (foeShort, prev) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば出目越え+${ATODASHI_BONUS}！` : '';
+  // ターン中の表示：「レッドの前の合計：12　超えれば出目越え+6！」（前の目が無ければ空。turnNo はこれから振るのが何ターン目か）
+  const atodashiText = (foeShort, prev, turnNo) => validPrev(prev, prev ? prev.length : 0) ? `${foeShort}の前の合計：${sumOf(prev)}　超えれば出目越え+${atodashiBonus(turnNo)}！` : '';
 
   // 計算の内訳（画面表示用）例: "ゾロ目！ 合計9 ×3 ＝ 27ダメージ"
   function formula(r) {
@@ -282,5 +285,5 @@
     return null;
   }
 
-  root.DiceRules = { MAX_HP, WINS_TO_WIN, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, CUTIN_MS, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
+  root.DiceRules = { MAX_HP, WINS_TO_WIN, DICE, TITLE, PLAYERS, SUMMON_WORD, bannerText, readText, effect, CUTIN_MS, artPath, artFace, ART_DIR, yaku, calcDamage, applyDamage, formula, MONSTERS, summon, describe, MODES, MODE_LABEL, MODE_SPEC, ART_SETS, mode, artStyle, zukanRegister, zukanList, zukanCount, zukanDetail, ROULETTE, pickRoulette, rouletteText, KONAMI, konamiStep, swipeDir, ATODASHI_BONUS, atodashiBonus, resolveAttack, atodashiText, resolveShonben, skipBy, addSkip, passTurn, skipText, SKIP_NOTE, SKIP_ICON, SHIGORO_DAMAGE, HIFUMI_DAMAGE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

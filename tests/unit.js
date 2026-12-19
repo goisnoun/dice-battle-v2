@@ -167,6 +167,18 @@ eq('知らないモードはキッズ。一時期の保存値 junior / kinder �
   eq('暴走のダメージで自分が倒れる', applyDamage(10, resolveAttack([6, 4, 5], [4, 5, 6])), { hp: -20, dealt: 30, ko: true });
   eq('通常のダメージ計算は変わらない', [resolveAttack([4, 5, 6]).damage, resolveAttack([2, 2, 5]).damage], [30, 14]);
   eq('ターン中の表示', [atodashiText('レッド', [3, 4, 5]), atodashiText('ブルー', null)], ['レッドの前の合計：12　超えれば出目越え+3！', '']);
+  // 第33弾：出目越えのボーナスは「何ターン目か×3」
+  const { atodashiBonus } = DiceRules;
+  const T = (d, p, n) => { const r = resolveAttack(d, p, n); return [r.atodashi, r.atodashiBonus, r.total]; };
+  eq('ボーナス：ターン数×3', [1, 2, 5, 10].map(atodashiBonus), [3, 6, 15, 30]);
+  eq('ボーナス：ターン数なし・壊れた値は+3', [atodashiBonus(), atodashiBonus(0), atodashiBonus(2.5), atodashiBonus('x')], [3, 3, 3, 3]);
+  eq('2ターン目の出目越え（14＋6）', T([6, 5, 3], [3, 4, 5], 2), [true, 6, 20]);
+  eq('5ターン目の出目越え（14＋15）', T([6, 5, 3], [3, 4, 5], 5), [true, 15, 29]);
+  eq('5ターン目のシゴロ出目越え（30＋15）', T([4, 5, 6], [3, 4, 5], 5), [true, 15, 45]);
+  eq('出目越えでなければボーナス0', T([6, 2, 1], [3, 4, 5], 7), [false, 0, 9]);
+  eq('ヒフミは何ターン目でも固定6', T([1, 2, 3], [1, 1, 2], 8), [false, 0, 6]);
+  eq('天丼はボーナスなし', T([5, 3, 2], [2, 5, 3], 6), [false, 0, 10]);
+  eq('ターン中の表示（4ターン目は+12）', atodashiText('レッド', [3, 4, 5], 4), 'レッドの前の合計：12　超えれば出目越え+12！');
 }
 const { coverCrop, Vote } = DiceVision;
 eq('横長映像→縦枠', coverCrop(1920, 1080, 800, 1000), { sx: 528, sy: 0, sw: 864, sh: 1080 });
