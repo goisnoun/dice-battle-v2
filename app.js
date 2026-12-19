@@ -532,7 +532,15 @@
       box.innerHTML = '<span class="foot" aria-hidden="true"></span>'; box.appendChild(img); box.classList.add('has-img');
       const st = R.artStyle(md); if (st) box.classList.add(st);
       const f = footOf(img, src); // 足元の楕円の落ち影：絵の一番下（不透明な所）の位置と幅に合わせる
-      box.style.setProperty('--foot-y', f.y.toFixed(3)); box.style.setProperty('--foot-x', f.x.toFixed(3)); box.style.setProperty('--foot-w', f.w.toFixed(3));
+      let fx = f.x, fy = f.y, fw = f.w;
+      img.style.transform = '';
+      // 第36弾：図鑑の詳細では、切り抜き絵（キッズ）の余白を詰めて、おとなのコマ絵と同じくらいの大きさに見せる
+      if (box.id === 'zd-art' && st === 'cutout' && f.box && f.box.w > 0) {
+        const b = f.box, s = Math.min(1.8, .94 / Math.max(b.w, b.h, .3));
+        img.style.transform = `translate(${(-(b.cx - .5) * s * 100).toFixed(2)}%, ${(-(b.cy - .5) * s * 100).toFixed(2)}%) scale(${s.toFixed(3)})`;
+        fx = .5 + (f.x - b.cx) * s; fy = .5 + (f.y - b.cy) * s; fw = Math.min(.95, f.w * s);
+      }
+      box.style.setProperty('--foot-y', fy.toFixed(3)); box.style.setProperty('--foot-x', fx.toFixed(3)); box.style.setProperty('--foot-w', fw.toFixed(3));
     };
     img.onerror = () => artMissing.add(src);
     img.src = src;
@@ -550,12 +558,15 @@
       const k = Math.min(N / img.naturalWidth, N / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
       g.drawImage(img, (N - w) / 2, (N - h) / 2, w, h); // object-fit: contain と同じ置き方
       const a = g.getImageData(0, 0, N, N).data, op = (x, y) => a[(y * N + x) * 4 + 3] > 96;
-      let bottom = -1;
+      let bottom = -1, bl = N, bt = N, br = -1;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (op(x, y)) { if (x < bl) bl = x; if (x > br) br = x; if (y < bt) bt = y; }
       for (let y = N - 1; y >= 0 && bottom < 0; y--) for (let x = 0; x < N; x++) if (op(x, y)) { bottom = y; break; }
       if (bottom >= 0) {
         let l = N, r = -1;
         for (let y = Math.max(0, bottom - Math.round(N * .12)); y <= bottom; y++) for (let x = 0; x < N; x++) if (op(x, y)) { if (x < l) l = x; if (x > r) r = x; }
-        f = { y: (bottom + 1) / N, x: (l + r + 1) / 2 / N, w: Math.max(.25, Math.min(.9, (r - l + 1) / N * 1.15)) };
+        f = { y: (bottom + 1) / N, x: (l + r + 1) / 2 / N, w: Math.max(.25, Math.min(.9, (r - l + 1) / N * 1.15)),
+          // 第36弾：絵の不透明な部分の外枠（図鑑で余白を詰めて大きく見せるのに使う）
+          box: { cx: (bl + br + 1) / 2 / N, cy: (bt + bottom + 1) / 2 / N, w: (br - bl + 1) / N, h: (bottom - bt + 1) / N } };
       }
     } catch (e) { /* 読めなければ既定の位置 */ }
     footCache.set(src, f);
