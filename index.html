@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>チンチロモンスター</title>
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -211,7 +211,7 @@
 </div>
 <div id="dlg-zukan-detail" class="modal" hidden>
   <div class="sheet zd">
-    <div class="zd-head"><span id="zd-no" class="zk-no"></span><span id="zd-yaku" class="zk-yaku"></span></div>
+    <div class="zd-head"><span id="zd-no" class="zk-no"></span></div>
     <h2 id="zd-name"></h2>
     <div id="zd-art" class="art big"></div>
     <div id="zd-mode" class="seg"></div>
@@ -231,8 +231,8 @@
       <li>ピンゾロ（1・1・1）は <b>一撃必殺</b>（そのラウンドは即勝利！）</li>
       <li>ゾロ目 <b>×3</b>　シゴロ（4・5・6）<b>×2（30ダメージ）＋相手1回休み</b></li>
       <li>目あり：（ペア＋のこりの目）<b>×2</b></li>
-      <li>ヒフミ（1・2・3）は <b>6ダメージ</b>…でも自分が眠って <b>1回休み</b></li>
-      <li>直前のターンの合計を超えたら <b>出目越え＋（何ターン目か×3）</b>（2ターン目＋6、3ターン目＋9、5ターン目＋15…。休んだターンは数えない）／直前のターンと同じ目なら <b>天丼</b>（自分にダメージ）</li>
+      <li>ヒフミ（1・2・3）は <b>6ダメージ</b>（出目越えのボーナスも付く）…でも自分が眠って <b>1回休み</b></li>
+      <li>相手の直近の目（上の「前の目」）の合計を超えたら <b>出目越え＋（何ターン目か×3）</b>（2ターン目＋6、3ターン目＋9、5ターン目＋15…。休んだターンは数えない）／直前のターンと同じ目なら <b>天丼</b>（自分にダメージ）</li>
     </ul>
     <p class="small">1台のスマホ／タブレットを交代で使う2人対戦。先攻は<b class="c-blue">ブルーファースト</b>（青）、後攻は<b class="c-red">レッドセカンド</b>（赤）。スタートを押すと、どちらの人が青になるかをルーレットで決めます。</p>
     <p class="small">同じ大きさのサイコロ3個と、お椀を用意してね。</p>
@@ -244,11 +244,11 @@
   <div class="sheet scroll howto">
     <!-- 第14弾：1枚絵2枚（あそびかた／やくいちらん）の切り替え。下の「撮影のコツ」「画面の見方」は共通で残す -->
     <div id="howto-tabs" class="seg howto-tabs" role="tablist">
-      <button data-tab="howto" role="tab" class="on" aria-selected="true">📖 あそびかた</button>
-      <button data-tab="yaku" role="tab" aria-selected="false">🎲 やくいちらん</button>
+      <button data-tab="howto" role="tab" class="on" aria-selected="true">あそびかた</button>
+      <button data-tab="yaku" role="tab" aria-selected="false">やくいちらん</button>
     </div>
-    <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.jpg?v=39" width="1080" height="1920" alt="あそびかた：1. せんこう・こうこうをきめる（ブルーがせんこう、レッドがこうこう）　2. さいころをふって かめらでよむ（おわんにさいころ3つ。ふって、スマホをかざそう）　3. 出た目でダメージ（役だとさらに効果あり。くわしくはやくいちらんへ）　4. かめらをわたして こうたい（こうこうもさいころをふって攻撃）　5. さきにHPが0になった方が負け（ずかんにモンスターがふえていくよ）　100均のさいころとおわんで遊べるよ">
-    <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.jpg?v=39" width="1080" height="1920" hidden alt="やくいちらん：ピンゾロ（1・1・1）即勝利／ゾロ目 ダメージ3倍／シゴロ（4・5・6）ダメージ2ばい、あいて1回休み／目あり（ペア＋のこりの目）×2／役なし 出た目の合計／ヒフミ（1・2・3）6ダメージ、自分が1回休み／ションベン 2つだけ読めたとき、次は自分が休み／出目越え 相手が前に出した目の合計より大きいと+3ダメージ／天丼 相手とまったく同じ目だとダメージが自分に">
+    <img id="howto-img-howto" class="howto-img" src="assets/howto/howto.jpg?v=43" width="1080" height="1920" alt="あそびかた：1. せんこう・こうこうをきめる（ブルーがせんこう、レッドがこうこう）　2. さいころをふって かめらでよむ（おわんにさいころ3つ。ふって、スマホをかざそう）　3. 出た目でダメージ（役だとさらに効果あり。くわしくはやくいちらんへ）　4. かめらをわたして こうたい（こうこうもさいころをふって攻撃）　5. さきにHPが0になった方が負け（ずかんにモンスターがふえていくよ）　さきに2ラウンドとったほうがバトルしょうり">
+    <img id="howto-img-yaku" class="howto-img" src="assets/howto/yaku.jpg?v=43" width="1080" height="1920" hidden alt="やくいちらん：ピンゾロ そくしょうり！／ゾロ目 ダメージ3ばい／シゴロ ダメージ2ばい。あいて1回休み／目あり（ペア＋のこりの目）×2がダメージ／役なし 出た目の合計がダメージ／ヒフミ 自分が1回休み／ションベン 2つだけ読めたとき。次は自分が休み／くらべっこルール：出目越え 相手の目より大きいと追加ダメージ（ターン数によりあがる）／天丼 あいてとまったく同じ目だとダメージが自分に！">
     <p class="small">召喚されたモンスターは「📖 モンスター図鑑」に登録されます（全19体。まだ出会っていないモンスターは「？？？」）。おとなモードが解放されていると、スタート画面で「キッズ／おとな」を選べます。モードでモンスターの絵と説明文が変わります（図鑑の出会った記録はどちらのモードでも共通）。</p>
     <h3>📷 撮影のコツ（お椀で遊ぶとき）</h3>
     <ul>
@@ -272,8 +272,8 @@
   </div>
 </div>
 
-<script src="rules.js?v=42"></script>
-<script src="vision.js?v=42"></script>
-<script src="app.js?v=42"></script>
+<script src="rules.js?v=43"></script>
+<script src="vision.js?v=43"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>

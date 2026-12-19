@@ -115,7 +115,8 @@
     // 第33弾：出目越えのボーナスはターンが進むほど大きくなる（何ターン目か×3）。相手の前の目があるときだけ、いまのボーナスを大きく出す
     const prev = game.last[1 - t], ato = $('banner-ato');
     ato.hidden = !prev;
-    if (prev) ato.innerHTML = `<span>${game.turns + 1}ターン目</span> 合計<b>${prev.reduce((x, y) => x + y, 0)}</b>をこえたら <em>出目越え＋${R.atodashiBonus(game.turns + 1)}</em>`;
+    // 第34弾：比べる相手の目はステータスの「前の目」で見えるので、ここは何ターン目といまのボーナスだけ
+    if (prev) ato.innerHTML = `<span>${game.turns + 1}ターン目</span> 出目越えボーナス <em>＋${R.atodashiBonus(game.turns + 1)}</em>`;
     setBanner(true);
     turnBg(t);
     $('turn').classList.toggle('foe', t === 1);
@@ -297,7 +298,7 @@
     const shonben = !!(opts && opts.shonben);
     stopReading('attacking'); // 攻撃が始まったら認識を止める（次は「振った！」まで再開しない）
     const t = game.turn, foe = 1 - t;
-    // 出目越え（合計が相手の前の合計を超えたら +ターン数×3。ヒフミは固定で付かない）・天丼（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
+    // 出目越え（合計が相手の直近の合計を超えたら +ターン数×3。ヒフミにも付く）・天丼（相手の前の目と同じ組み合わせ）。ションベンはどちらも無し
     const res = shonben ? R.resolveShonben(dice) : R.resolveAttack(dice, game.last[foe], game.turns + 1); // 第33弾：出目越えのボーナスは「何ターン目か×3」
     const sm = summon(res.yaku); // 役に対応するモンスター（rules.js の対応表から。ションベンは役なしの4体から1体）
     const target = res.bousou ? t : foe, winner = res.bousou ? foe : t; // 天丼ならダメージは自分に
@@ -423,7 +424,7 @@
     if (id === 'zorome') out.push(['mult', `ゾロ目 ×${r.mult}`]);
     else if (id === 'me') out.push(['mult', `ペア${r.yaku.pair}＋${r.yaku.me} ×2`]);
     else if (id === 'shigoro') out.push(['mult', 'シゴロ ×2']); // 第32弾：役一覧の絵に合わせて「2ばい」（4＋5＋6＝15 の2倍＝30 で、ダメージは今までと同じ）
-    else if (r.yaku.fixed != null) out.push(['fixed', `${r.yaku.name} ${r.damage}ダメージ固定`]);
+    else if (r.yaku.fixed != null) out.push(['fixed', `${r.yaku.name} ${r.damage}ダメージ`]);
     if (r.atodashi) out.push(['atodashi', `出目越え ＋${r.atodashiBonus}`]);
     if (r.bousou) out.push(['bousou', '天丼！ダメージは自分に']);
     return out;
@@ -1007,9 +1008,8 @@
     for (const x of R.zukanList(zukan)) {
       const row = document.createElement('button');
       row.className = 'zk-row' + (x.registered ? '' : ' unknown');
-      row.innerHTML = `<span class="zk-no">No.${String(x.no).padStart(2, '0')}</span><span class="zk-name"></span><span class="zk-yaku"></span>`;
+      row.innerHTML = `<span class="zk-no">No.${String(x.no).padStart(2, '0')}</span><span class="zk-name"></span>`; // 第34弾：役のテキストは出さない
       row.querySelector('.zk-name').textContent = x.name;
-      row.querySelector('.zk-yaku').textContent = x.yaku;
       row.onclick = () => openZukanDetail(x.key, mode);
       list.appendChild(row);
     }
@@ -1021,7 +1021,6 @@
     const d = R.zukanDetail(zukan, key, m);
     $('zd-no').textContent = 'No.' + String(d.no).padStart(2, '0');
     $('zd-name').textContent = d.name;
-    $('zd-yaku').textContent = d.yaku;
     $('zd-text').textContent = d.text;
     setArt($('zd-art'), R.MONSTERS[d.no - 1], d.mode, d.registered);
     for (const b of document.querySelectorAll('#zd-mode button')) {

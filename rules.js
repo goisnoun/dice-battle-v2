@@ -22,7 +22,7 @@
     const s = dice.slice().sort((a, b) => a - b), [a, b, c] = s;
     if (a === 1 && b === 1 && c === 1) return { id: 'pinzoro', name: 'ピンゾロ', mult: null, instant: true }; // 一撃必殺（倍率なし）
     if (a === b && b === c) return { id: 'zorome', name: 'ゾロ目', mult: 3, face: a };
-    // 第32弾：シゴロは「合計×2」（4＋5＋6＝15 → 30。役一覧の絵のとおり2ばい。出目越えの+3も付く → 33）。ヒフミは固定ダメージ（fixed。出目越えなし）
+    // 第32弾：シゴロは「合計×2」（4＋5＋6＝15 → 30。役一覧の絵のとおり2ばい。出目越えの+3も付く → 33）。ヒフミは6ダメージ（fixed）。第34弾からヒフミにも出目越えのボーナスが付く（6＋ボーナス。自分の1回休みはそのまま）
     if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: 2 };
     if (a === 1 && b === 2 && c === 3) return { id: 'hifumi', name: 'ヒフミ', mult: null, fixed: HIFUMI_DAMAGE };
     // 目あり：（ペアの目1つ分 ＋ のこりの目）×2。pair はペアの目、me はのこりの目
@@ -44,7 +44,7 @@
   }
 
   /* ---------- 出目越え・天丼（相手が直前のターンに出した目 prev と比べる。第14弾で「あと出しボーナス」「暴走」から改名。内部名は atodashi / bousou のまま） ---------- */
-  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +（ターン数×3）（固定ダメージのヒフミは付かない。シゴロは第32弾から付く）
+  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +（ターン数×3）（第34弾からヒフミ・シゴロにも付く）
   // ・天丼：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（+3は付かない）
   // ・prev が無い（先攻の最初のターン）ときはどちらも対象外。ピンゾロは一撃必殺のまま（どちらも関係なし）
   // 第33弾：出目越えのボーナスは「そのラウンドで何ターン目か × 3」（1ターン目 +3、2ターン目 +6、5ターン目 +15…）。
@@ -59,7 +59,7 @@
     const out = Object.assign(r, { prev: has ? prev.slice() : null, prevSum: has ? sumOf(prev) : null, atodashi: false, bousou: false, total: r.damage, turnNo: turnNo || 1, atodashiBonus: 0 });
     if (r.instant || !has) return out;
     out.bousou = sameDice(dice, prev);
-    out.atodashi = !out.bousou && r.yaku.fixed == null && r.sum > out.prevSum;
+    out.atodashi = !out.bousou && r.sum > out.prevSum; // 第34弾：ヒフミ（固定6）にも付く。比べるのは相手の直近の3つの目の合計（ステータスの「前の目」）
     if (out.atodashi) { out.atodashiBonus = atodashiBonus(turnNo); out.total = r.damage + out.atodashiBonus; }
     return out;
   }
@@ -108,7 +108,7 @@
     if (r.shonben) return `ションベン！ 2個の合計${r.sum} ＝ ${r.damage}ダメージ`;
     if (r.instant) return 'ピンゾロ！ 一撃必殺！（HPをすべて削る）';
     const head = r.yaku.id === 'none' ? '役なし' : r.yaku.name + '！';
-    if (r.yaku.fixed != null) return `${head} ${r.damage}ダメージ（固定）`;
+    if (r.yaku.fixed != null) return `${head} ${r.damage}ダメージ`;
     if (r.yaku.id === 'me') return `${head}（ペア${r.yaku.pair} ＋ のこり${r.yaku.me}）×2 ＝ ${r.damage}ダメージ`;
     if (r.yaku.id === 'none') return `${head} 合計${r.sum} ＝ ${r.damage}ダメージ`;
     return `${head} 合計${r.sum} ×${r.mult} ＝ ${r.damage}ダメージ`;
