@@ -16,14 +16,14 @@
   const DICE = 3;
   const TITLE = 'チンチロモンスター'; // 公式タイトル（略称は公式表記に使わない）
 
-  const SHIGORO_DAMAGE = 30, HIFUMI_DAMAGE = 6;
+  const SHIGORO_DAMAGE = 30, HIFUMI_DAMAGE = 6; // SHIGORO_DAMAGE はシゴロのふつうのダメージ（15×2）。第32弾から計算は×2で、この数は目安として残す
   // 役を決める。dice は3つの目
   function yaku(dice) {
     const s = dice.slice().sort((a, b) => a - b), [a, b, c] = s;
     if (a === 1 && b === 1 && c === 1) return { id: 'pinzoro', name: 'ピンゾロ', mult: null, instant: true }; // 一撃必殺（倍率なし）
     if (a === b && b === c) return { id: 'zorome', name: 'ゾロ目', mult: 3, face: a };
-    // 第14弾：シゴロ・ヒフミは固定ダメージ（fixed。倍率なし・出目越えの+3も付かない）
-    if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: null, fixed: SHIGORO_DAMAGE };
+    // 第32弾：シゴロは「合計×2」（4＋5＋6＝15 → 30。役一覧の絵のとおり2ばい。出目越えの+3も付く → 33）。ヒフミは固定ダメージ（fixed。出目越えなし）
+    if (a === 4 && b === 5 && c === 6) return { id: 'shigoro', name: 'シゴロ', mult: 2 };
     if (a === 1 && b === 2 && c === 3) return { id: 'hifumi', name: 'ヒフミ', mult: null, fixed: HIFUMI_DAMAGE };
     // 目あり：（ペアの目1つ分 ＋ のこりの目）×2。pair はペアの目、me はのこりの目
     if (a === b || b === c) { const me = a === b ? c : a, pair = b; return { id: 'me', name: `目あり（${me}の目）`, mult: 2, me, pair }; }
@@ -44,7 +44,7 @@
   }
 
   /* ---------- 出目越え・天丼（相手が直前のターンに出した目 prev と比べる。第14弾で「あと出しボーナス」「暴走」から改名。内部名は atodashi / bousou のまま） ---------- */
-  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3（固定ダメージのシゴロ・ヒフミは付かない）
+  // ・出目越え：自分の「目の合計」が相手の前の合計を超えたら（同点は含まない）、通常のダメージのあとに +3（固定ダメージのヒフミは付かない。シゴロは第32弾から付く）
   // ・天丼：3つの目が相手の前の目と組み合わせとして完全に一致したら、通常のダメージを自分が受ける（+3は付かない）
   // ・prev が無い（先攻の最初のターン）ときはどちらも対象外。ピンゾロは一撃必殺のまま（どちらも関係なし）
   const ATODASHI_BONUS = 3;
@@ -193,7 +193,7 @@
   const SUMMON_TEXT = {
     pinzoro: { title: '一撃必殺！', text: '{name} あらわる！ HPをすべて削る！' },
     zorome: { title: 'ゾロ目！ ×3', text: '{name}召喚！' },
-    shigoro: { title: 'シゴロ！ 30ダメージ', text: '{name}召喚！' },
+    shigoro: { title: 'シゴロ！ ×2', text: '{name}召喚！' },
     me: { title: '目あり', text: '{name}召喚！' },
     hifumi: { title: 'ヒフミ… 6ダメージ', text: '{name}が眠ってしまった…' },
     none: { title: '役なし', text: '{name}があらわれた…' }
