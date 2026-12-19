@@ -17,8 +17,8 @@
 
 **第17弾（2026-12-17）おとな版イラスト**：届いた **512×512 WebP（19枚で約1.2MB）** を、ファイル名もそのまま `adult/` に置いた（番号＝`MONSTERS` の No.）。名前の部分が ID と違うのは 2 `niyanyadon`（ID は niyaniyadon）と 7 `jimanda`（ID は jimander）で、`rules.js` の `ADULT_NAMES` に届いた名前のまま並べている。
 - 透過なし・背景と描き文字つきの居酒屋のコマ絵なので、切り抜き絵の影（シルエットの影・足元の楕円）は付けず、黒枠＋ずらし黒影のコマとして見せる。召喚演出でも図鑑でもコマのまま。図鑑の詳細では描き文字が読めるよう、おとなの絵だけ少し大きく（最大320px）
-- 02 ニヤニヤドン・03 サンサンバードは、ほかの17枚と違って見出し（「② ニヤニヤドン（ゾロ目2）」など）つきの説明シート風の絵。届いたまま使っている
-- 絵を差し替えたら `ART_SETS.adult.ver` を1つ増やす（いまは 1）
+- 02 ニヤニヤドン・03 サンサンバードは第40弾（2026-12-19）で、ほかの17枚と同じ居酒屋のコマ絵に差し替えた。届いたのが JPEG なので、この2枚だけ 512×512 の `.jpg`（`rules.js` の `ADULT_JPG`）
+- 絵を差し替えたら `ART_SETS.adult.ver` を1つ増やす（いまは 2）
 
 条件（DESIGN.md §4）：PNG・背景透過／正方形 1024×1024px／上下左右に5〜10%の余白、足元の位置をそろえる／sRGB／1枚1MB以下目安
 
@@ -27,8 +27,8 @@
 | No. | ID | 名前 | 役 | 予備（第13弾シール絵） | キッズ（ジュニア画像） | おとな |
 |---|---|---|---|---|---|---|
 | 1 | `gochigod` | ごちゴッド | ピンゾロ（1・1・1） | `gochigod_kids.png` | `junior/junior_01_gochigod.webp` | `adult/adult_01_gochigod.webp` |
-| 2 | `niyaniyadon` | ニヤニヤドン | ゾロ目（2・2・2） | `niyaniyadon_kids.png` | `junior/junior_02_nyanyadon.webp` | `adult/adult_02_niyanyadon.webp` |
-| 3 | `sansanbird` | サンサンバード | ゾロ目（3・3・3） | `sansanbird_kids.png` | `junior/junior_03_sansanbird.webp` | `adult/adult_03_sansanbird.webp` |
+| 2 | `niyaniyadon` | ニヤニヤドン | ゾロ目（2・2・2） | `niyaniyadon_kids.png` | `junior/junior_02_nyanyadon.webp` | `adult/adult_02_niyanyadon.jpg` |
+| 3 | `sansanbird` | サンサンバード | ゾロ目（3・3・3） | `sansanbird_kids.png` | `junior/junior_03_sansanbird.webp` | `adult/adult_03_sansanbird.jpg` |
 | 4 | `danmarin` | ダンマリン | ゾロ目（4・4・4） | `danmarin_kids.png` | `junior/junior_04_danmarin.webp` | `adult/adult_04_danmarin.webp` |
 | 5 | `bokogo` | ボーコーゴー | ゾロ目（5・5・5） | `bokogo_kids.png` | `junior/junior_05_bokogo.webp` | `adult/adult_05_bokogo.webp` |
 | 6 | `rokurock` | ロクロック | ゾロ目（6・6・6） | `rokurock_kids.png` | `junior/junior_06_rokurock.webp` | `adult/adult_06_rokurock.webp` |
