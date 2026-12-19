@@ -193,6 +193,8 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 @media (orientation: landscape) {
   #screen-battle { display: grid; grid-template-columns: minmax(0, 1fr) min(360px, 40vw); grid-template-rows: auto auto minmax(0, 1fr); }
   .status { grid-column: 2; grid-row: 1; padding-right: max(14px, env(safe-area-inset-right)); }
+  .status { flex-direction: column; gap: 8px; } /* 第33弾：横向きは右の列が細いので、ブルーとレッドを縦に重ねる（前の目がはみ出さない） */
+  .last b { font-size: clamp(28px, 5vh, 44px); }
   .turn { grid-column: 2; grid-row: 2; margin-right: max(14px, env(safe-area-inset-right)); }
   .stage { grid-column: 1; grid-row: 1 / 4; margin: 10px 0 14px 10px; margin-left: max(10px, env(safe-area-inset-left)); margin-bottom: calc(14px + var(--safe-b)); }
   .panel { grid-column: 2; grid-row: 3; justify-content: flex-end; overflow-y: auto; padding-right: max(14px, env(safe-area-inset-right)); }
@@ -206,6 +208,10 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
   .read { min-height: 0; flex-shrink: 0; } .read-main { font-size: 15px; }
   .ask-dice { font-size: 24px; } .ask { font-size: 16px; display: inline; } .turn small { display: none; }
   .buttons .btn.summon { font-size: 18px; padding: 10px; flex-basis: 0; }
+}
+/* スマホ横向き（背が低い）は縦に重ねる余裕がないので横並びのまま、前の目を小さく */
+@media (orientation: landscape) and (max-height: 500px) {
+  .status { flex-direction: row; } .last b { font-size: 20px; }
 }
 
 /* ---------- ダイアログ（コマ） ---------- */
