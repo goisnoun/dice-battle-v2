@@ -418,6 +418,7 @@
     const id = r.yaku.id;
     if (id === 'zorome') out.push(['mult', `ゾロ目 ×${r.mult}`]);
     else if (id === 'me') out.push(['mult', `ペア${r.yaku.pair}＋${r.yaku.me} ×2`]);
+    else if (id === 'shigoro') out.push(['mult', 'シゴロ ×2']); // 第32弾：役一覧の絵に合わせて「2ばい」（4＋5＋6＝15 の2倍＝30 で、ダメージは今までと同じ）
     else if (r.yaku.fixed != null) out.push(['fixed', `${r.yaku.name} ${r.damage}ダメージ固定`]);
     if (r.atodashi) out.push(['atodashi', `出目越え ＋${R.ATODASHI_BONUS}`]);
     if (r.bousou) out.push(['bousou', '天丼！ダメージは自分に']);

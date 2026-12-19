@@ -557,3 +557,5 @@ body.mode-adult .art:not(.has-img) { border-style: dotted; border-radius: 18px 1
 .show .art.has-img.panel { border-width: 4px; box-shadow: 9px 9px 0 var(--ink); transform: rotate(-1.5deg); }
 /* 図鑑の詳細：おとなのコマ絵は描き文字があるので少し大きく（正方形のまま） */
 .art.big.has-img.panel { width: min(320px, 72vw, 42vh); height: min(320px, 72vw, 42vh); }
+/* 第32弾：おとなモードの先攻ルーレットの背景（支給の1枚絵 assets/ui/roulette-adult.jpg）。絵の色はそのまま */
+body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adult.jpg?v=39"); filter: none; }
