@@ -494,6 +494,12 @@ body.turn-blue .vs-page::after, body.turn-red .vs-page::after { transform: scale
 /* ---------- 先攻決めルーレット（スタート後・全画面） ---------- */
 .roulette { position: absolute; inset: 0; z-index: 26; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px; background: var(--vs-l2); cursor: pointer; touch-action: manipulation; overflow: hidden; text-align: center; }
 .roulette > :not(.show-fx) { position: relative; z-index: 1; }
+/* 第31弾：ルーレットの背景はキャラクターの1枚絵（assets/ui/roulette.jpg）。白く少しうすめ、文字は上に寄せてキャラが見えるように */
+.roulette > .vs { background: var(--vs-l2) url("assets/ui/roulette.jpg?v=37") center 35% / cover no-repeat; }
+.roulette > .vs::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.3) 45%, rgba(255,255,255,.12)); }
+.roulette { justify-content: flex-start; padding-top: max(4vh, calc(env(safe-area-inset-top) + 12px)); padding-bottom: calc(5vh + var(--safe-b)); gap: 14px; }
+.roulette .rl-reel { width: min(680px, 94%); font-size: clamp(20px, 5vw, 36px); white-space: nowrap; }
+.roulette .rl-result { margin-top: auto; } /* 結果と「タップで次へ」は下に（まん中のキャラの顔を隠さない） */
 .roulette > .show-skip { position: absolute; }
 /* 第26弾：結果が出たら自動では進まない。「タップで次へ」を大きく、ゆっくり点滅 */
 .roulette.stopped > .show-skip { position: relative; right: auto; bottom: auto; font-size: 20px; padding: 10px 26px; border-width: 3px; background: var(--yel); box-shadow: 4px 4px 0 var(--ink); animation: rl-next 1.2s ease-in-out infinite alternate; }
