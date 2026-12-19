@@ -579,7 +579,7 @@
     img.onload = () => { img.hidden = false; if (fallback) fallback.hidden = true; };
     img.onerror = () => { img.hidden = true; if (fallback) fallback.hidden = false; };
     img.alt = `WIN! ${NAMES[winner]}`;
-    img.src = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=1`;
+    img.src = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=2`;
   }
 
   // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（勝った人が先攻）
