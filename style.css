@@ -176,6 +176,7 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 /* 確認：「チロモン召喚！」は横長の大きいメイン、「再読み取り」は小さめ */
 .buttons .btn.summon { flex: 3 1 auto; font-size: 22px; padding: 16px 12px; font-weight: 900; letter-spacing: 1px; }
 .buttons .btn.summon:not(:disabled) { background: linear-gradient(180deg, #ffc21a, var(--pop)); color: #fff; text-shadow: var(--outline), 3px 3px 0 var(--ink); }
+#btn-reread { display: none !important; } /* 第33弾：再読み取りボタンは一旦かくす（機能は残す） */
 .buttons .btn.reread { flex: 0 1 auto; font-size: 14px; padding: 10px 12px; white-space: nowrap; }
 #btn-input { font-size: 15px; padding: 8px 10px; }
 
@@ -196,7 +197,6 @@ h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
   .stage { grid-column: 1; grid-row: 1 / 4; margin: 10px 0 14px 10px; margin-left: max(10px, env(safe-area-inset-left)); margin-bottom: calc(14px + var(--safe-b)); }
   .panel { grid-column: 2; grid-row: 3; justify-content: flex-end; overflow-y: auto; padding-right: max(14px, env(safe-area-inset-right)); }
   .buttons { flex-wrap: wrap; }
-  .buttons .btn.summon { flex-basis: 100%; }
 }
 /* 背の低い画面（スマホ横向きなど）では詰める */
 @media (max-height: 500px) {
