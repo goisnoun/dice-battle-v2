@@ -579,8 +579,9 @@
     img.onload = () => { img.hidden = false; if (fallback) fallback.hidden = true; };
     img.onerror = () => { img.hidden = true; if (fallback) fallback.hidden = false; };
     img.alt = `WIN! ${NAMES[winner]}`;
-    img.src = `assets/ui/win-${mode === 'adult' ? 'adult' : 'kids'}-${GA_P[winner]}.png?v=2`;
+    img.src = winSrc(mode, GA_P[winner]);
   }
+  const winSrc = (md, color) => `assets/ui/win-${md === 'adult' ? 'adult' : 'kids'}-${color}.png?v=2`;
 
   // ラウンドの決着。2本先取：先に WINS_TO_WIN 回、相手のHPをなくした人の勝ち（WIN画面で終了）。まだなら次のラウンドへ（勝った人が先攻）
   function finish(winner) {
@@ -1131,4 +1132,24 @@
 
   // 初期状態：スタート画面だけ。演出やダイアログは hidden から始める
   show('screen-start');
+
+  /* 第42弾：オフライン対応。sw.js を登録し、このページが使うファイルの URL（?v= 付きのそのまま）を集めて保存してもらう。
+     一度ネットにつないで開けば、次からは通信なしでも起動して遊べる。ファイル（file:）で開いたときや、使えないブラウザでは何もしない */
+  function warmOffline() {
+    if (!('serviceWorker' in navigator) || !/^https?:$/.test(location.protocol)) return;
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => {
+      const urls = new Set(['./']);
+      document.querySelectorAll('script[src], link[rel="stylesheet"][href], img[src]')
+        .forEach(el => urls.add(el.getAttribute('src') || el.getAttribute('href')));
+      for (const sh of document.styleSheets) { // CSS の背景の絵（url(...)）
+        let rules; try { rules = sh.cssRules; } catch (e) { continue; }
+        for (const r of rules) for (const m of r.cssText.matchAll(/url\("?([^")]+)"?\)/g)) urls.add(m[1]);
+      }
+      for (const md of R.MODES) for (const m of R.MONSTERS) urls.add(R.artPath(m, md)); // 図鑑・召喚の絵（キッズ・おとなの両方）
+      for (const md of R.MODES) for (const c of GA_P) urls.add(winSrc(md, c));        // WIN のキャラクター
+      const list = [...urls].filter(u => u && !/^(data:|blob:|https?:|\/\/)/.test(u));
+      if (reg.active) reg.active.postMessage({ type: 'warm', urls: list });
+    }).catch(() => { /* 保存できなくても、ふつうに遊べる */ });
+  }
+  window.addEventListener('load', () => setTimeout(warmOffline, 1500));
 })();
