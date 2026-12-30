@@ -611,7 +611,8 @@ body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adul
 @media (max-height: 760px) { #screen-start { --rest: 446px; } }
 @media (max-height: 600px) { #screen-start { --rest: 424px; } #screen-start .btn { padding: 6px 12px; } #screen-start .btn.big { padding: 8px 14px; } #mode-pick button { padding: 5px 12px; } }
 @media (max-height: 560px) { #screen-start { --rest: 285px; } }
-@media (orientation: portrait), (min-height: 561px) { .logo img { width: min(440px, 86vw, max(90px, (100dvh - var(--rest) - var(--mode)) * 1.06)); } }
+@media (orientation: portrait), (min-height: 561px) { .logo img { width: min(350px, 68vw, max(90px, (100dvh - var(--rest) - var(--mode)) * .95)); } }
 @media (max-width: 380px) { .melon-link { gap: 14px; } .melon-say { font-size: 14px; padding: 6px 9px; } }
 @media (max-width: 340px) { .melon-link img { width: 44px; height: 44px; } .melon-say { font-size: 13px; padding: 5px 7px; } #screen-start .lead { font-size: 14px; } }
 @media (max-height: 340px) { .start-box { gap: 4px; } .melon-link { margin-top: 6px; } }
+@media (max-height: 560px) and (orientation: landscape) { .logo img { width: min(250px, 50vh); } }   /* 第44弾：ロゴを約2割小さく */
