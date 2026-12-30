@@ -590,3 +590,28 @@ body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adul
 .roundnote .round-art { height: min(40vh, 460px); margin: 0 auto -4px; }
 #round-msg, #result-text { white-space: pre-line; }
 @media (max-height: 560px) { .roundnote .round-art { height: 30vh; } }
+
+/* 第43弾：タイトル画面の一番下に、メロン課長の吹き出しリンク（ダイスきっずへ） */
+#screen-start { flex-direction: column; }
+.melon-link { flex: none; display: flex; align-items: center; gap: 16px; max-width: 100%; margin-top: 18px; padding-right: 4px; color: var(--ink); text-decoration: none; touch-action: manipulation; }
+.melon-link img { flex: none; display: block; width: 48px; height: 48px; object-fit: contain; }
+.melon-say { position: relative; background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 6px 12px; font-size: 15px; font-weight: 800; line-height: 1.35; box-shadow: 3px 3px 0 var(--ink); transition: transform .07s ease-out, box-shadow .07s ease-out; }
+.melon-say .nb { display: inline-block; }
+.melon-say::before, .melon-say::after { content: ''; position: absolute; top: 50%; transform: translateY(-50%); border-style: solid; border-color: transparent; }   /* 左向きのしっぽ（黒い枠＋白） */
+.melon-say::before { left: -15px; border-width: 9px 12px 9px 0; border-right-color: var(--ink); }
+.melon-say::after { left: -9px; border-width: 5.5px 9px 5.5px 0; border-right-color: #fff; }
+.melon-link:active .melon-say { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.melon-link:focus-visible { outline: 3px solid var(--yel); outline-offset: 4px; border-radius: 12px; }
+@media (max-height: 760px) { .melon-link { margin-top: 12px; } }
+@media (max-height: 560px) { .melon-link { margin-top: 8px; } .melon-link img { width: 40px; height: 40px; } .melon-say { padding: 3px 10px; font-size: 14px; } }
+/* リンクの分だけロゴを縮めて、どの高さでも1画面に収める（--rest＝ロゴ以外の高さ。モード切替が出ているときは --mode を足す） */
+#screen-start { --rest: 505px; --mode: 0px; }
+#screen-start:has(#mode-row:not([hidden])) { --mode: 58px; }
+#screen-start .mode-row > span, #mode-pick button { white-space: nowrap; }
+@media (max-height: 760px) { #screen-start { --rest: 446px; } }
+@media (max-height: 600px) { #screen-start { --rest: 424px; } #screen-start .btn { padding: 6px 12px; } #screen-start .btn.big { padding: 8px 14px; } #mode-pick button { padding: 5px 12px; } }
+@media (max-height: 560px) { #screen-start { --rest: 285px; } }
+@media (orientation: portrait), (min-height: 561px) { .logo img { width: min(440px, 86vw, max(90px, (100dvh - var(--rest) - var(--mode)) * 1.06)); } }
+@media (max-width: 380px) { .melon-link { gap: 14px; } .melon-say { font-size: 14px; padding: 6px 9px; } }
+@media (max-width: 340px) { .melon-link img { width: 44px; height: 44px; } .melon-say { font-size: 13px; padding: 5px 7px; } #screen-start .lead { font-size: 14px; } }
+@media (max-height: 340px) { .start-box { gap: 4px; } .melon-link { margin-top: 6px; } }

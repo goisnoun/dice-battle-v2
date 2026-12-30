@@ -1021,7 +1021,7 @@
   }
   // スワイプとタップを拾う。ボタン（スタート・図鑑など）の上で始まった操作は数えない（ボタンはふつうに押せる）
   const startEl = $('screen-start');
-  const gStart = (x, y, target) => { touch0 = target.closest('button, .seg, .modal') ? null : { x, y, t: performance.now() }; };
+  const gStart = (x, y, target) => { touch0 = target.closest('button, a, .seg, .modal') ? null : { x, y, t: performance.now() }; };
   const gEnd = (x, y) => {
     if (!touch0) return;
     const d = performance.now() - touch0.t, dir = R.swipeDir(x - touch0.x, y - touch0.y);
