@@ -27,3 +27,4 @@
 .install-never { background: none; color: inherit; text-decoration: underline; font-size: 13px !important; }
 @media (max-height: 700px) { .install-top { width: 50px; padding: 3px 0 4px; border-radius: 12px; font-size: 10px; } }
 @media (max-height: 430px) { .install-top { display: flex; align-items: center; gap: 4px; width: auto; padding: 3px 9px; } .install-top br { display: none; } } /* 横向き */
+.install-guide .install-merit { margin: -6px 0 12px; text-align: center; font-size: 14px; font-weight: bold; }
