@@ -17,7 +17,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=56">
+<link rel="manifest" href="manifest.webmanifest?v=1">
+<meta name="apple-mobile-web-app-title" content="チロモン">
+<link rel="stylesheet" href="install.css?v=1">
+<link rel="stylesheet" href="style.css?v=57">
 <script>
   // ===== GA4 =====  測定ID（変えるときはここを差し替える）
   var GA_MEASUREMENT_ID = 'G-T4BNXR0NY3';
@@ -39,6 +42,7 @@
 
 <!-- ===== スタート画面 ===== -->
 <section id="screen-start" class="screen">
+  <button type="button" class="install-top" data-install hidden><span aria-hidden="true">📲</span>ホームに<br>追加</button>
   <div class="start-box">
     <!-- 第22弾：ロゴは画像（assets/ui/logo.png）。説明は吹き出し -->
     <div class="logo"><h1><img src="assets/ui/logo.png?v=39" alt="チンチロモンスター" width="600" height="563"></h1></div>
@@ -194,6 +198,8 @@
     <p id="result-text" class="lead"></p>
     <button id="btn-again" class="btn big primary">🔁 もう一度</button>
     <button id="btn-top" class="btn">トップへ</button>
+    <!-- メロン課長の吹き出し：ホームに追加（install.js。追加できるときだけ出る） -->
+    <button type="button" class="melon-link install-say" data-install hidden><img src="melon.png?v=1" alt="メロン課長" width="48" height="48" draggable="false"><span class="melon-say"><span class="nb">📲 ホームに追加で、</span><span class="nb">次もすぐ遊べるっす</span></span></button>
   </div>
 </section>
 
@@ -299,5 +305,6 @@
 <script src="rules.js?v=56"></script>
 <script src="vision.js?v=56"></script>
 <script src="app.js?v=56"></script>
+<script src="install.js?v=1"></script>
 </body>
 </html>

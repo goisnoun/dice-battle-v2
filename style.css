@@ -630,3 +630,7 @@ body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adul
   .banner .banner-msg { font-size: min(clamp(16px, 4.2vw, 30px), (100cqw - 56px) / 16.2); }
   .banner .banner-ato { font-size: min(clamp(15px, 3.6vw, 26px), (100cqw - 56px) / 19.5); }
 }
+
+/* ホームに追加：タイトル右上のボタンと、結果画面のメロン課長（色は install.css が使う） */
+:root { --in-bg: #fff; --in-ink: #14141f; --in-main: #2e6bff; --in-border: 3px solid #14141f; --in-shadow: 3px 3px 0 #14141f; }
+.install-say { align-self: center; margin: 4px 0 0; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
