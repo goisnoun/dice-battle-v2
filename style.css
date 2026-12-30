@@ -622,3 +622,11 @@ body.mode-adult .roulette > .vs { background-image: url("assets/ui/roulette-adul
 .melon-battle .melon-say { font-size: 14px; }
 @container battle-panel (min-height: 215px) { .melon-battle { display: flex; } }
 @container battle-panel (min-height: 135px) { .on-banner .melon-battle { display: flex; } }
+
+/* 第46弾：ターン表示の文字は、画面ではなくカメラ枠の幅に合わせて縮める（横向きで端が切れないように）。cqw＝.banner の内側の幅 */
+@supports (width: 1cqw) {
+  .stage > .banner { container-type: inline-size; }
+  .banner .banner-who { font-size: min(clamp(22px, 6.2vw, 56px), 7cqw); }
+  .banner .banner-msg { font-size: min(clamp(16px, 4.2vw, 30px), (100cqw - 56px) / 16.2); }
+  .banner .banner-ato { font-size: min(clamp(15px, 3.6vw, 26px), (100cqw - 56px) / 19.5); }
+}
